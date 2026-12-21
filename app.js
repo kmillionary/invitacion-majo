@@ -128,7 +128,7 @@ async function logout() {
   }
 }
 async function dashboard() {
-  const { stats, list } = await call("admin");
+  const { stats, list, managers } = await call("admin");
   const rows = list.map((r) => [
     r.name,
     r.email,
@@ -169,6 +169,36 @@ async function dashboard() {
   show();
   $("input").oninput = show;
   $("#exit").onclick = logout;
+  if (managers) {
+    const access = document.createElement("form");
+    access.innerHTML =
+      '<label>Autorizar acceso al panel<input type="email" placeholder="Correo del administrador" required></label><button class="button">Autorizar</button><div role="alert"></div>';
+    root.append(access);
+    async function change(target, grant) {
+      try {
+        await call("access", { target, grant });
+        await dashboard();
+      } catch (err) {
+        access.querySelector("[role=alert]").textContent = err.message;
+      }
+    }
+    access.onsubmit = (event) => {
+      event.preventDefault();
+      change(access.querySelector("input").value, true);
+    };
+    for (const m of managers) {
+      const item = document.createElement("p");
+      item.textContent = m.email;
+      const remove = document.createElement("button");
+      remove.textContent = "Retirar acceso";
+      remove.onclick = () => {
+        if (confirm("¿Retirar acceso a " + m.email + "?"))
+          change(m.email, false);
+      };
+      item.append(remove);
+      root.append(item);
+    }
+  }
   $("#refresh").onclick = () => dashboard().catch(logout);
 }
 async function init() {
@@ -291,16 +321,14 @@ function start() {
   const step = () => pics[1].offsetLeft - pics[0].offsetLeft;
   gal.onscroll = () =>
     select(Math.max(0, Math.min(9, Math.round(gal.scrollLeft / step()))));
-  document
-    .querySelectorAll(".controls button")
-    .forEach(
-      (btn, i) =>
-        (btn.onclick = () =>
-          gal.scrollTo({
-            left: ((pos + (i ? 1 : 9)) % 10) * step(),
-            behavior: reduced ? "instant" : "smooth",
-          })),
-    );
+  document.querySelectorAll(".controls button").forEach(
+    (btn, i) =>
+      (btn.onclick = () =>
+        gal.scrollTo({
+          left: ((pos + (i ? 1 : 9)) % 10) * step(),
+          behavior: reduced ? "instant" : "smooth",
+        })),
+  );
   select(0);
   function tick() {
     const sec = Math.max(
