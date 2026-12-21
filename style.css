@@ -41,8 +41,15 @@ figure {
   margin: 0;
   font-weight: 400;
 }
+#portada[hidden] {
+  display: none;
+}
+#invitacion:focus {
+  outline: none;
+}
 header {
   min-height: 100svh;
+  min-height: 100dvh;
   display: grid;
   place-items: center;
   isolation: isolate;
@@ -64,7 +71,6 @@ header {
 }
 .frame {
   animation: arrive 2s ease-out;
-  transform: scale(var(--zoom, 1));
 }
 @keyframes arrive {
   from {
@@ -708,4 +714,6 @@ h1 span {
   font-size: 13px;
   box-shadow: 0 6px 24px #30180125;
 }
-.sound[aria-busy="true"] { cursor: progress; }
+.sound[aria-busy="true"] {
+  cursor: progress;
+}

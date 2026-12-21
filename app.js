@@ -9,6 +9,7 @@ let token, email;
 async function call(path, data = {}) {
   const response = await fetch(endpoint + "/" + path, {
     method: "POST",
+    keepalive: path === "event",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ admin, token, ...data }),
   });
@@ -142,16 +143,22 @@ async function dashboard() {
       .replaceAll("sending", "en proceso")
       .replaceAll("failed", "fallido"),
   ]);
-  const visits = stats.find((s) => s.kind === "visit"),
-    opens = stats.find((s) => s.kind === "open");
+  const count = (kind) => stats.find((s) => s.kind === kind)?.total ?? 0;
+  const covers = count("cover"),
+    clicks = count("cta_open");
+  const visitors = stats.find((s) => s.kind === "cover")?.visitors ?? 0;
+  const rate = covers
+    ? (clicks / covers).toLocaleString("es-GT", {
+        style: "percent",
+        maximumFractionDigits: 1,
+      })
+    : "—";
+  const history = count("visit")
+    ? `<details><summary>Medición anterior</summary><p>${count("visit")} visitas · ${count("open")} aperturas por clic o desplazamiento. Estas cifras se excluyen de la tasa actual.</p></details>`
+    : "";
   root.innerHTML =
-    "<p>Visitas " +
-    (visits?.total || 0) +
-    " · Navegadores estimados " +
-    (visits?.visitors || 0) +
-    " · Aperturas " +
-    (opens?.total || 0) +
-    "</p><p>" +
+    `<p>Visitas a la portada: ${covers} · Navegadores estimados: ${visitors}</p>
+    <p>Clics en «Abrir invitación»: ${clicks} · Tasa de apertura: ${rate}</p>${history}<p>` +
     rows.length +
     " invitaciones · " +
     rows.reduce((n, r) => n + r[4], 0) +
@@ -213,8 +220,8 @@ async function init() {
       "No pudimos cargar el formulario. Actualiza la página para volver a intentar.";
   }
 }
-init();
-if (!admin) start();
+if (admin) init();
+else start();
 function start() {
   let id = crypto.randomUUID();
   try {
@@ -222,7 +229,7 @@ function start() {
     localStorage.setItem("mj", id);
   } catch {}
   const track = (kind) => call("event", { kind, id }).catch(() => {});
-  track("visit");
+  track("cover");
   const reduced = matchMedia("(prefers-reduced-motion:reduce)").matches;
   const observer = new IntersectionObserver(
     (entries) =>
@@ -257,48 +264,42 @@ function start() {
         "px";
       $(".dust").append(flake);
     }
-  let opened = false;
-  const open = () => {
-    if (!opened) {
-      opened = true;
-      track("open");
-    }
-  };
-  $(".open").addEventListener("click", (event) => {
-    open();
-    if (reduced || !frame.animate) return;
-    event.preventDefault();
-    const curtain = document.createElement("div");
-    curtain.className = "curtain";
-    curtain.innerHTML = "<div></div><div></div>";
-    document.body.append(curtain);
-    const portrait = innerHeight >= innerWidth;
-    const panels = [...curtain.children];
-    const split = panels.map((panel, i) => {
-      const distance = (i ? 1 : -1) * 55;
-      const translate = portrait
-        ? "translateY(" + distance + "%)"
-        : "translateX(" + distance + "%)";
-      return panel.animate(
-        [{ transform: "none" }, { transform: translate + " scale(1.08)" }],
-        {
-          duration: 1250,
-          easing: "cubic-bezier(.72,0,.16,1)",
-          fill: "forwards",
-        },
-      );
-    });
-    $("#invitacion").scrollIntoView({ behavior: "instant" });
-    split[0].finished.then(() => curtain.remove());
-  });
-  addEventListener(
-    "scroll",
+  $(".open").addEventListener(
+    "click",
     () => {
-      if (scrollY > innerHeight * 0.55) open();
-      if (!reduced && scrollY < innerHeight * 1.2)
-        frame.style.setProperty("--zoom", 1 + (scrollY / innerHeight) * 0.27);
+      track("cta_open");
+      $("#portada").hidden = true;
+      $("#contenido").hidden = false;
+      $("#invitacion").focus({ preventScroll: true });
+      window.scrollTo({ top: 0, behavior: "instant" });
+      init();
+      if (reduced || !frame.animate) return;
+      const curtain = document.createElement("div");
+      curtain.className = "curtain";
+      curtain.innerHTML = "<div></div><div></div>";
+      document.body.append(curtain);
+      const portrait = innerHeight >= innerWidth;
+      const panels = [...curtain.children];
+      const split = panels.map((panel, i) => {
+        const distance = (i ? 1 : -1) * 55;
+        const translate = portrait
+          ? "translateY(" + distance + "%)"
+          : "translateX(" + distance + "%)";
+        return panel.animate(
+          [{ transform: "none" }, { transform: translate + " scale(1.08)" }],
+          {
+            duration: 1250,
+            easing: "cubic-bezier(.72,0,.16,1)",
+            fill: "forwards",
+          },
+        );
+      });
+      split[0].finished.then(
+        () => curtain.remove(),
+        () => curtain.remove(),
+      );
     },
-    { passive: true },
+    { once: true },
   );
   let pos = 0;
   function select(n) {
