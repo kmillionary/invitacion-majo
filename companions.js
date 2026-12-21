@@ -10,11 +10,12 @@ export function companionFields(
     '<label>¿Cuántos acompañantes llevarás?<select id="count" required><option value="" disabled>Elige una cantidad</option><option value="0">Ninguno</option></select></label><div id="others"></div>';
   const count = container.querySelector("select"),
     others = container.querySelector("#others");
+  if (limit) count.options[0].textContent = `Elige de 0 a ${limit}`;
   for (let i = 1; i <= limit; i++)
     count.add(
       new Option(i + (i === 1 ? " acompañante" : " acompañantes"), String(i)),
     );
-  count.value = initial ? String(initial.length) : "";
+  count.value = initial ? String(initial.length) : limit ? "" : "0";
   function read() {
     return count.value === ""
       ? undefined

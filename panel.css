@@ -32,8 +32,13 @@ body:not(.ready) {
   display: grid;
   min-height: 100svh;
   place-items: center;
-  background: #fff7e9 url(marco.webp) center/100% 100% no-repeat;
+  background: #fff7e9 url(marco.webp) center/cover no-repeat;
   padding: 16px;
+}
+@media (max-aspect-ratio: 1/1) {
+  body:not(.ready) {
+    background-image: url(movil.webp);
+  }
 }
 body:not(.ready) main {
   width: min(430px, 100%);

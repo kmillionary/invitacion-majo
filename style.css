@@ -65,9 +65,45 @@ header {
   z-index: -1;
   pointer-events: none;
 }
-.frame,
 #asistencia {
-  background: var(--frame) center/100% 100% no-repeat;
+  position: relative;
+  isolation: isolate;
+  padding-inline: 0;
+}
+/* Anchor each edge separately so adding fields never stretches the flowers. */
+:where(.frame, .curtain div, #asistencia) {
+  background: #fff2d7;
+  --edge: 38vw;
+  --fade: 52%;
+}
+:where(.frame, .curtain div, #asistencia)::before,
+:where(.frame, .curtain div, #asistencia)::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: 0 0 auto;
+  height: min(55%, var(--edge));
+  z-index: -1;
+  background: var(--frame) center top / 100% auto no-repeat;
+  mask-image: linear-gradient(to bottom, black var(--fade), transparent);
+}
+:where(.frame, .curtain div, #asistencia)::after {
+  inset: auto 0 0;
+  background-position: center bottom;
+  mask-image: linear-gradient(to top, black var(--fade), transparent);
+}
+@media (orientation: landscape) {
+  .frame,
+  .curtain div {
+    background: var(--frame) center/cover;
+    --edge: 0px;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  :where(.frame, .curtain div, #asistencia) {
+    --edge: min(36%, 76vw);
+    --fade: 68%;
+  }
 }
 .frame {
   animation: arrive 2s ease-out;
@@ -440,9 +476,6 @@ time {
   font: 14px Sans;
   color: #ffdda6;
 }
-#asistencia {
-  padding-inline: 0;
-}
 .paper {
   width: min(500px, 49vw);
   margin: auto;
@@ -676,9 +709,6 @@ h1 span {
   inset: 0;
   z-index: 8;
   pointer-events: none;
-}
-.curtain div {
-  background: var(--frame) center/100% 100%;
 }
 .curtain div:first-child {
   clip-path: inset(0 49.9% 0 0);
