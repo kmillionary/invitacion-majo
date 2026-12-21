@@ -22,15 +22,31 @@ const esc = (v) =>
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;");
+function badge(icon) {
+  return `<img class="pass-icon" width="26" height="26" alt="" src="correo/${icon}.png">`;
+}
 function form(content, submit, fn) {
+  const code = content.includes('name="code"');
+  const detailsStep = content.includes('name="phone"');
+  const step = detailsStep ? 3 : code ? 2 : 1;
+  const legend = admin
+    ? ""
+    : `<div class="step">${badge(detailsStep ? "grupo" : code ? "check" : "sobre")} Paso ${step} de 3 · ${detailsStep ? "Invitados" : code ? "Verificación" : "Correo"}</div>`;
   root.innerHTML =
     "<form>" +
+    legend +
     content +
     '<button class="button">' +
     submit +
     '</button><div role="alert"></div></form>';
   const el = root.querySelector("form"),
     btn = el.querySelector(".button");
+  if (!admin && step > 1) {
+    $(".paper h2").textContent = code ? "Revisa tu correo" : "¿Quiénes vienen?";
+    $(".paper > p").hidden = true;
+    el.querySelector("input").focus({ preventScroll: true });
+    $(".paper").scrollIntoView({ block: "start" });
+  }
   el.onsubmit = async (ev) => {
     ev.preventDefault();
     btn.disabled = true;
@@ -49,6 +65,10 @@ function form(content, submit, fn) {
   };
 }
 function login() {
+  if (!admin) {
+    $(".paper h2").textContent = "¿Me acompañas?";
+    $(".paper > p").hidden = false;
+  }
   form(
     '<label>Correo electrónico<input name="email" type="email" autocomplete="email" placeholder="tu@correo.com" required maxlength="254"></label>' +
       (admin
@@ -59,7 +79,9 @@ function login() {
       email = data.email;
       const result = await call("code", { email });
       form(
-        '<p>Revisa tu correo y escribe el código de seis dígitos. Vence en 10 minutos.</p><label>Código de acceso<input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label><button type="button" id="back">Cambiar correo o reenviar</button>',
+        "<p>Escribe el código que enviamos a <b>" +
+          esc(email) +
+          '</b>. Tienes 10 minutos para usarlo.</p><label>Código de acceso<input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label><button type="button" id="back">Cambiar correo o reenviar</button>',
         "Verificar código",
         async (data) => {
           const r = await call("verify", { email, code: data.code });
@@ -109,16 +131,31 @@ function details() {
 }
 function ticket(r) {
   const names = [r.name, ...JSON.parse(r.guests)];
-  $(".paper h2").textContent = "¡Te espero!";
+  $(".paper").classList.add("confirmed");
+  $(".paper h2").textContent = "¡Qué alegría verte pronto!";
   $(".paper > p").hidden = true;
-  root.innerHTML =
-    '<div class="ticket"><small>Asistencia confirmada</small><h3>' +
-    esc(names[0]) +
-    "</h3>" +
-    names.slice(1).map(esc).join("<br>") +
-    "<p>" +
-    names.length +
-    ' de 3 lugares · 6 de febrero de 2027</p>3:45 p. m. · Claret<br>6:45 p. m. · Finca Santa Bárbara</div><button id="exit">Cerrar sesión</button>';
+  const places = [...document.querySelectorAll(".locations article")]
+    .map(
+      (article, i) =>
+        `<div class="pass-place">${badge(i ? "brindis" : "iglesia")}<div><strong>${article.querySelector("small").textContent}</strong><br>${article.querySelector("h3").textContent}${article.querySelector(".routes").outerHTML}</div></div>`,
+    )
+    .join("");
+  root.innerHTML = `<div class="ticket" tabindex="-1">
+   <img class="pass-art" src="correo/majo.jpg" width="560" height="154" alt="María José · Mis XV años">
+   <div class="pass-body">
+   <div class="step">${badge("check")} Asistencia confirmada</div>
+   <h3>${esc(names[0])}</h3>
+   ${names
+     .slice(1)
+     .map((n) => "<div>" + esc(n) + "</div>")
+     .join("")}
+   <p>${names.length} de 3 lugares · 6 de febrero de 2027</p>
+   ${places}
+   <a href="majo.ics" class="button" download="XV-de-Majo.ics">${badge("calendario")}Guardar en calendario</a>
+   <p class="signoff">¡Gracias por acompañarme!</p>
+   </div></div><button id="exit">Cerrar sesión</button>`;
+  $(".ticket").focus({ preventScroll: true });
+  $(".ticket").scrollIntoView({ block: "center" });
   $("#exit").onclick = logout;
 }
 async function logout() {

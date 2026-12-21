@@ -717,3 +717,128 @@ h1 span {
 .sound[aria-busy="true"] {
   cursor: progress;
 }
+
+.paper {
+  scroll-margin-top: 26px;
+}
+.paper form {
+  padding: clamp(16px, 4vw, 28px);
+  background: #fffbf2;
+  border: 1px solid #e7cf9c;
+  border-radius: 18px;
+  box-shadow: 0 12px 32px #61452c12;
+  overflow-wrap: anywhere;
+}
+.step {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font:
+    11px/1.6 Sans,
+    sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #795019;
+}
+.pass-icon {
+  flex: none;
+  object-fit: contain;
+}
+.paper form p,
+.ticket p {
+  font-size: 14px;
+  line-height: 1.6;
+}
+.paper input,
+.paper select {
+  margin-top: 5px;
+  background: white;
+  border-color: #d4b581;
+}
+input[name="code"] {
+  letter-spacing: 0.2em;
+  font-size: 24px;
+  text-align: center;
+  color: var(--sea);
+}
+#back,
+#exit {
+  font-size: 14px;
+  color: var(--sea);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  padding: 10px;
+}
+.confirmed > .ornament,
+.confirmed > h2 {
+  display: none;
+}
+.ticket {
+  padding: 0;
+  border-color: #ddbf85;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 14px 34px #61452c20;
+  color: var(--sea);
+}
+.ticket:focus {
+  outline: none;
+}
+.pass-art {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.pass-body {
+  padding: 22px clamp(12px, 4vw, 28px) 8px;
+}
+.ticket h3 {
+  max-width: 100%;
+  font-size: clamp(29px, 4vw, 38px);
+  margin: 14px auto 8px;
+}
+.ticket p {
+  margin: 10px auto 16px;
+}
+.pass-place {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 0 2px;
+  border-top: 1px dashed #d5b984;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.pass-place strong {
+  color: #805015;
+  font-weight: 500;
+}
+.pass-place .routes {
+  justify-content: flex-start;
+  gap: 0 16px;
+}
+.pass-place a {
+  font-size: 13px;
+  text-underline-offset: 4px;
+}
+.ticket .button {
+  margin-top: 10px;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  padding: 12px 16px;
+  gap: 9px;
+}
+.ticket .button img {
+  filter: brightness(0) invert(1);
+  width: 21px;
+  height: 21px;
+}
+.ticket .signoff {
+  font:
+    28px Flor,
+    cursive;
+  color: var(--gold);
+  margin-top: 22px;
+}
