@@ -908,3 +908,59 @@ input[name="code"] {
 #clock {
   margin-bottom: 26px;
 }
+.pass-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  font-size: 13px;
+}
+.pass-actions :is(a, button):not([hidden]) {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border-radius: 24px;
+  padding: 8px 12px;
+  border: 1px solid #bba475;
+  color: var(--sea);
+  text-decoration: none;
+}
+.pass-actions .share-pass:not([hidden]) {
+  background: var(--sea);
+  border-color: var(--sea);
+  color: var(--paper);
+}
+.pass-actions :is(a, button):hover {
+  box-shadow: 0 4px 10px #61452c24;
+}
+.pass-actions a:not([href]) {
+  opacity: 0.55;
+  pointer-events: none;
+}
+.pass-actions svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pass-actions [role="status"]:empty {
+  display: none;
+}
+.pass-actions [role="status"] {
+  width: 100%;
+  font-size: 12px;
+}
+.share-options:not([hidden]) {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  width: 100%;
+  font-size: 12px;
+}

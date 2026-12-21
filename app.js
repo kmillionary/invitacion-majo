@@ -284,12 +284,25 @@ function ticket(r, restoring = false) {
    <p>6 de febrero de 2027</p>
    ${places}
    ${calendarMenu("ticket")}
+   <div class="pass-actions">
+    <a class="save-pass"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Guardar imagen</a>
+    <button type="button" class="share-pass" disabled aria-controls="share-options"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="m9 10 6-4M9 14l6 4"/></svg>Compartir</button>
+    <div class="share-options" id="share-options" hidden><button type="button" class="copy-image">Copiar imagen</button><button type="button" class="copy-link">Copiar enlace público</button></div>
+    <div role="status">Preparando imagen…</div>
+   </div>
    <p class="signoff">¡Gracias por acompañarme!</p>
    </div></div><button id="exit">Cerrar sesión</button>`;
   if (!restoring) {
     $(".ticket").focus({ preventScroll: true });
     $(".ticket").scrollIntoView({ block: "center" });
   }
+  const pass = $(".ticket");
+  import("./pase.js?v=1")
+    .then(({ enableSharing }) => enableSharing(pass, names))
+    .catch(() => {
+      pass.querySelector(".pass-actions").textContent =
+        "No se pudo preparar la imagen. Recarga la página para volver a intentar.";
+    });
   $("#exit").onclick = logout;
 }
 async function logout() {
