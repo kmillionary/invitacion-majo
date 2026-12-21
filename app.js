@@ -1,107 +1,359 @@
-const $=s=>document.querySelector(s),admin=document.body.classList.contains('admin'),root=$('#rsvp')
-const local=location.hostname==='localhost'
-const endpoint=local?'http://localhost:8787':'https://majo-xv-2027.kerp.workers.dev'
-let token,email
-async function call(path,data={}){
- const response=await fetch(endpoint+'/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({admin,token,...data})})
- const json=await response.json()
- if(!response.ok)throw new Error(json.error)
- return json
+const $ = (s) => document.querySelector(s),
+  admin = document.body.classList.contains("admin"),
+  root = $("#rsvp");
+const local = location.hostname === "localhost";
+const endpoint = local
+  ? "http://localhost:8787"
+  : "https://majo-xv-2027.kerp.workers.dev";
+let token, email;
+async function call(path, data = {}) {
+  const response = await fetch(endpoint + "/" + path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ admin, token, ...data }),
+  });
+  const json = await response.json();
+  if (!response.ok) throw new Error(json.error);
+  return json;
 }
-const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-function form(content,submit,fn){
- root.innerHTML='<form>'+content+'<button class="button">'+submit+'</button><div role="alert"></div></form>'
- const el=root.querySelector('form'),btn=el.querySelector('.button')
- el.onsubmit=async ev=>{
- ev.preventDefault();btn.disabled=true;const msg=el.querySelector('[role=alert]');msg.textContent='Un momento…'
- try{await fn(Object.fromEntries(new FormData(el)))}catch(e){msg.textContent=e instanceof TypeError?'No se pudo conectar. Intenta de nuevo.':e.message}
- finally{btn.disabled=false}
- }
+const esc = (v) =>
+  String(v)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+function form(content, submit, fn) {
+  root.innerHTML =
+    "<form>" +
+    content +
+    '<button class="button">' +
+    submit +
+    '</button><div role="alert"></div></form>';
+  const el = root.querySelector("form"),
+    btn = el.querySelector(".button");
+  el.onsubmit = async (ev) => {
+    ev.preventDefault();
+    btn.disabled = true;
+    const msg = el.querySelector("[role=alert]");
+    msg.textContent = "Un momento…";
+    try {
+      await fn(Object.fromEntries(new FormData(el)));
+    } catch (e) {
+      msg.textContent =
+        e instanceof TypeError
+          ? "No se pudo conectar. Intenta de nuevo."
+          : e.message;
+    } finally {
+      btn.disabled = false;
+    }
+  };
 }
-function login(){
- form('<label>Correo electrónico<input name="email" type="email" autocomplete="email" placeholder="tu@correo.com" required maxlength="254"></label>'+(admin?'':'<p>Te enviaremos un código para confirmar o consultar tu invitación. Usaremos tus datos para organizar la fiesta y enviarte dos recordatorios.</p>'),'Enviar código',async data=>{
- email=data.email
- const result=await call('code',{email})
- form('<p>Revisa tu correo y escribe el código de seis dígitos. Vence en 10 minutos.</p><label>Código de acceso<input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label><button type="button" id="back">Cambiar correo o reenviar</button>','Verificar código',async data=>{
- const r=await call('verify',{email,code:data.code})
- token=r.token
- if(admin)return dashboard()
- if(r.invite)return ticket(r.invite)
- details()
- })
- $('#back').onclick=login
- if(local&&result.code)$('input[name=code]').value=result.code
- })
+function login() {
+  form(
+    '<label>Correo electrónico<input name="email" type="email" autocomplete="email" placeholder="tu@correo.com" required maxlength="254"></label>' +
+      (admin
+        ? ""
+        : "<p>Te enviaremos un código para confirmar o consultar tu invitación. Usaremos tus datos para organizar la fiesta y enviarte dos recordatorios.</p>"),
+    "Enviar código",
+    async (data) => {
+      email = data.email;
+      const result = await call("code", { email });
+      form(
+        '<p>Revisa tu correo y escribe el código de seis dígitos. Vence en 10 minutos.</p><label>Código de acceso<input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label><button type="button" id="back">Cambiar correo o reenviar</button>',
+        "Verificar código",
+        async (data) => {
+          const r = await call("verify", { email, code: data.code });
+          token = r.token;
+          if (admin) return dashboard();
+          if (r.invite) return ticket(r.invite);
+          details();
+        },
+      );
+      $("#back").onclick = login;
+      if (local && result.code) $("input[name=code]").value = result.code;
+    },
+  );
 }
-const nameField=(label,key)=>'<label>'+label+'<input name="'+key+'" autocomplete="'+(key==='name'?'name':'off')+'" maxlength="90" minlength="2" required></label>'
-function details(){
- form(nameField('Tu nombre completo','name')+'<label>WhatsApp<input type="tel" name="phone" autocomplete="tel" required maxlength="24" placeholder="+502 0000 0000"></label><label>¿Quién viene contigo?<select id="count"><option value="0">Solo yo</option><option value="1">1 acompañante</option><option value="2">2 acompañantes</option></select></label><div id="others"></div><p>Revisa los nombres antes de confirmar. Se guardará una sola invitación por correo.</p>','Confirmar asistencia',async data=>ticket((await call('confirm',{name:data.name,phone:data.phone,guests:[data.one,data.two].filter(Boolean)})).invite))
- $('#count').onchange=()=>{const first=$('[name=one]')?.value||'',n=Number($('#count').value)
- $('#others').innerHTML=(n?nameField('Nombre completo del acompañante 1','one'):'')+(n>1?nameField('Nombre completo del acompañante 2','two'):'')
- if(n)$('[name=one]').value=first}
+const nameField = (label, key) =>
+  "<label>" +
+  label +
+  '<input name="' +
+  key +
+  '" autocomplete="' +
+  (key === "name" ? "name" : "off") +
+  '" maxlength="90" minlength="2" required></label>';
+function details() {
+  form(
+    nameField("Tu nombre completo", "name") +
+      '<label>WhatsApp<input type="tel" name="phone" autocomplete="tel" required maxlength="24" placeholder="+502 0000 0000"></label><label>¿Quién viene contigo?<select id="count"><option value="0">Solo yo</option><option value="1">1 acompañante</option><option value="2">2 acompañantes</option></select></label><div id="others"></div><p>Revisa los nombres antes de confirmar. Se guardará una sola invitación por correo.</p>',
+    "Confirmar asistencia",
+    async (data) =>
+      ticket(
+        (
+          await call("confirm", {
+            name: data.name,
+            phone: data.phone,
+            guests: [data.one, data.two].filter(Boolean),
+          })
+        ).invite,
+      ),
+  );
+  $("#count").onchange = () => {
+    const first = $("[name=one]")?.value || "",
+      n = Number($("#count").value);
+    $("#others").innerHTML =
+      (n ? nameField("Nombre completo del acompañante 1", "one") : "") +
+      (n > 1 ? nameField("Nombre completo del acompañante 2", "two") : "");
+    if (n) $("[name=one]").value = first;
+  };
 }
-function ticket(r){
- const names=[r.name,...JSON.parse(r.guests)]
- $('.paper h2').textContent='¡Te espero!'
- $('.paper > p').hidden=true
- root.innerHTML='<div class="ticket"><small>Asistencia confirmada</small><h3>'+esc(names[0])+'</h3>'+names.slice(1).map(esc).join('<br>')+'<p>'+names.length+' de 3 lugares · 6 de febrero de 2027</p>3:45 p. m. · Claret<br>6:45 p. m. · Finca Santa Bárbara</div><button id="exit">Cerrar sesión</button>'
- $('#exit').onclick=logout
+function ticket(r) {
+  const names = [r.name, ...JSON.parse(r.guests)];
+  $(".paper h2").textContent = "¡Te espero!";
+  $(".paper > p").hidden = true;
+  root.innerHTML =
+    '<div class="ticket"><small>Asistencia confirmada</small><h3>' +
+    esc(names[0]) +
+    "</h3>" +
+    names.slice(1).map(esc).join("<br>") +
+    "<p>" +
+    names.length +
+    ' de 3 lugares · 6 de febrero de 2027</p>3:45 p. m. · Claret<br>6:45 p. m. · Finca Santa Bárbara</div><button id="exit">Cerrar sesión</button>';
+  $("#exit").onclick = logout;
 }
-async function logout(){try{await call('logout')}finally{location.reload()}}
-async function dashboard(){
- const {stats,list}=await call('admin')
- const rows=list.map(r=>[r.name,r.email,r.phone,...[JSON.parse(r.guests).join(', '),JSON.parse(r.guests).length+1],(r.mail||'').replaceAll('confirmed','Confirmación').replaceAll('week','Semana').replaceAll('eve','Víspera').replaceAll('sent','enviado').replaceAll('sending','en proceso').replaceAll('failed','fallido')])
- const visits=stats.find(s=>s.kind==='visit'),opens=stats.find(s=>s.kind==='open')
- root.innerHTML='<p>Visitas '+(visits?.total||0)+' · Navegadores estimados '+(visits?.visitors||0)+' · Aperturas '+(opens?.total||0)+'</p><p>'+rows.length+' invitaciones · '+rows.reduce((n,r)=>n+r[4],0)+' asistentes</p><input type="search" aria-label="Buscar" placeholder="Buscar nombre o correo"><div class="table"><table><thead><tr><th>Titular</th><th>Correo</th><th>WhatsApp</th><th>Acompañantes</th><th>Total</th><th>Correos</th></tr></thead><tbody></tbody></table></div><button id="refresh">Actualizar</button> · <button id="exit">Cerrar sesión</button>'
- const show=()=>$('tbody').innerHTML=rows.filter(row=>row.join(' ').toLowerCase().includes($('input').value.toLowerCase())).map(row=>'<tr>'+row.map(s=>'<td>'+esc(s)+'</td>').join('')+'</tr>').join('')
- show();$('input').oninput=show;$('#exit').onclick=logout;$('#refresh').onclick=()=>dashboard().catch(logout)
+async function logout() {
+  try {
+    await call("logout");
+  } finally {
+    location.reload();
+  }
 }
-login()
-if(!admin)start()
-function start(){
- let id=crypto.randomUUID()
- try{id=localStorage.getItem('mj')||id;localStorage.setItem('mj',id)}catch{}
- const track=kind=>call('event',{kind,id}).catch(()=>{})
- track('visit')
- const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches
- const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting){entry.target.classList.remove('waiting');observer.unobserve(entry.target)}}),{threshold:.08})
- document.querySelectorAll('.reveal').forEach(el=>{el.classList.add('waiting');observer.observe(el)})
- const frame=$('.frame'),gal=$('.gallery'),pics=[...gal.children]
- if(!reduced)for(let i=0;i<34;i++){
- const flake=document.createElement('i')
- flake.textContent='✦';flake.style.cssText='left:'+(i%2?72+Math.random()*27:Math.random()*28)+'%;top:'+Math.random()*100+'%;animation-delay:-'+Math.random()*6+'s;font-size:'+(6+Math.random()*13)+'px'
- $('.dust').append(flake)
- }
- let opened=false
- const open=()=>{if(!opened){opened=true;track('open')}}
- $('.open').addEventListener('click',open)
- addEventListener('scroll',()=>{
- if(scrollY>innerHeight*.55)open()
- if(!reduced&&scrollY<innerHeight*1.2)frame.style.setProperty('--zoom',1+scrollY/innerHeight*.27)
- },{passive:true})
- let pos=0
- function select(n){pos=n;pics.forEach((p,i)=>p.classList.toggle('active',i===n));$('output').value=String(n+1).padStart(2,'0')+' / 10'}
- const step=()=>pics[1].offsetLeft-pics[0].offsetLeft
- gal.onscroll=()=>select(Math.max(0,Math.min(9,Math.round(gal.scrollLeft/step()))))
- document.querySelectorAll('.controls button').forEach((btn,i)=>btn.onclick=()=>gal.scrollTo({left:((pos+(i?1:9))%10)*step(),behavior:reduced?'instant':'smooth'}))
- select(0)
- function tick(){
- const sec=Math.max(0,Math.floor((Date.parse('2027-02-06T15:45:00-06:00')-Date.now())/1000))
- $('#clock').innerHTML=[86400,3600,60,1].map((v,i)=>'<span><strong>'+String(Math.floor(sec/v)%[1e6,24,60,60][i]).padStart(2,'0')+'</strong>'+['Días','Horas','Minutos','Segundos'][i]+'</span>').join('')
- }
- tick();setInterval(tick,1000)
- let audio,timer,note=0
- const sound=$('.sound')
- function play(){
- const t=audio.currentTime
- const o=audio.createOscillator(),g=audio.createGain()
- o.frequency.value=[293.66,440,587.33,739.99,659.25,440,277.18,440,554.37,659.25,554.37,440,246.94,369.99,493.88,587.33,493.88,369.99,196,293.66,392,493.88,440,329.63][note++%24]
- g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.053,t+.035);g.gain.exponentialRampToValueAtTime(.0001,t+2.6)
- o.connect(g).connect(audio.destination);o.start();o.stop(t+2.7)
- }
- sound.onclick=()=>{
- if(!audio){audio=new AudioContext();play();timer=setInterval(play,490)}
- else{clearInterval(timer);audio.close();audio=null}
- sound.setAttribute('aria-pressed',!!audio);sound.setAttribute('aria-label',audio?'Pausar música':'Activar música')
- }
+async function dashboard() {
+  const { stats, list } = await call("admin");
+  const rows = list.map((r) => [
+    r.name,
+    r.email,
+    r.phone,
+    ...[JSON.parse(r.guests).join(", "), JSON.parse(r.guests).length + 1],
+    (r.mail || "")
+      .replaceAll("confirmed", "Confirmación")
+      .replaceAll("week", "Semana")
+      .replaceAll("eve", "Víspera")
+      .replaceAll("sent", "enviado")
+      .replaceAll("sending", "en proceso")
+      .replaceAll("failed", "fallido"),
+  ]);
+  const visits = stats.find((s) => s.kind === "visit"),
+    opens = stats.find((s) => s.kind === "open");
+  root.innerHTML =
+    "<p>Visitas " +
+    (visits?.total || 0) +
+    " · Navegadores estimados " +
+    (visits?.visitors || 0) +
+    " · Aperturas " +
+    (opens?.total || 0) +
+    "</p><p>" +
+    rows.length +
+    " invitaciones · " +
+    rows.reduce((n, r) => n + r[4], 0) +
+    ' asistentes</p><input type="search" aria-label="Buscar" placeholder="Buscar nombre o correo"><div class="table"><table><thead><tr><th>Titular</th><th>Correo</th><th>WhatsApp</th><th>Acompañantes</th><th>Total</th><th>Correos</th></tr></thead><tbody></tbody></table></div><button id="refresh">Actualizar</button> · <button id="exit">Cerrar sesión</button>';
+  const show = () =>
+    ($("tbody").innerHTML = rows
+      .filter((row) =>
+        row.join(" ").toLowerCase().includes($("input").value.toLowerCase()),
+      )
+      .map(
+        (row) =>
+          "<tr>" + row.map((s) => "<td>" + esc(s) + "</td>").join("") + "</tr>",
+      )
+      .join(""));
+  show();
+  $("input").oninput = show;
+  $("#exit").onclick = logout;
+  $("#refresh").onclick = () => dashboard().catch(logout);
+}
+async function init() {
+  try {
+    const { enabled } = await call("status");
+    if (enabled) return login();
+    root.textContent = admin
+      ? "Acceso pendiente de configuración."
+      : "Las confirmaciones se habilitarán pronto.";
+  } catch {
+    root.textContent =
+      "No pudimos cargar el formulario. Actualiza la página para volver a intentar.";
+  }
+}
+init();
+if (!admin) start();
+function start() {
+  let id = crypto.randomUUID();
+  try {
+    id = localStorage.getItem("mj") || id;
+    localStorage.setItem("mj", id);
+  } catch {}
+  const track = (kind) => call("event", { kind, id }).catch(() => {});
+  track("visit");
+  const reduced = matchMedia("(prefers-reduced-motion:reduce)").matches;
+  const observer = new IntersectionObserver(
+    (entries) =>
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.remove("waiting");
+          observer.unobserve(entry.target);
+        }
+      }),
+    { threshold: 0.08 },
+  );
+  document.querySelectorAll(".reveal").forEach((el) => {
+    el.classList.add("waiting");
+    observer.observe(el);
+  });
+  const frame = $(".frame"),
+    gal = $(".gallery"),
+    pics = [...gal.children];
+  if (!reduced)
+    for (let i = 0; i < 34; i++) {
+      const flake = document.createElement("i");
+      flake.textContent = "✦";
+      flake.style.cssText =
+        "left:" +
+        (i % 2 ? 72 + Math.random() * 27 : Math.random() * 28) +
+        "%;top:" +
+        Math.random() * 100 +
+        "%;animation-delay:-" +
+        Math.random() * 6 +
+        "s;font-size:" +
+        (6 + Math.random() * 13) +
+        "px";
+      $(".dust").append(flake);
+    }
+  let opened = false;
+  const open = () => {
+    if (!opened) {
+      opened = true;
+      track("open");
+    }
+  };
+  $(".open").addEventListener("click", (event) => {
+    open();
+    if (reduced || !frame.animate) return;
+    event.preventDefault();
+    const curtain = document.createElement("div");
+    curtain.className = "curtain";
+    curtain.innerHTML = "<div></div><div></div>";
+    document.body.append(curtain);
+    const portrait = innerHeight >= innerWidth;
+    const panels = [...curtain.children];
+    const split = panels.map((panel, i) => {
+      const distance = (i ? 1 : -1) * 55;
+      const translate = portrait
+        ? "translateY(" + distance + "%)"
+        : "translateX(" + distance + "%)";
+      return panel.animate(
+        [{ transform: "none" }, { transform: translate + " scale(1.08)" }],
+        {
+          duration: 1250,
+          easing: "cubic-bezier(.72,0,.16,1)",
+          fill: "forwards",
+        },
+      );
+    });
+    $("#invitacion").scrollIntoView({ behavior: "instant" });
+    split[0].finished.then(() => curtain.remove());
+  });
+  addEventListener(
+    "scroll",
+    () => {
+      if (scrollY > innerHeight * 0.55) open();
+      if (!reduced && scrollY < innerHeight * 1.2)
+        frame.style.setProperty("--zoom", 1 + (scrollY / innerHeight) * 0.27);
+    },
+    { passive: true },
+  );
+  let pos = 0;
+  function select(n) {
+    pos = n;
+    pics.forEach((p, i) => p.classList.toggle("active", i === n));
+    $("output").value = String(n + 1).padStart(2, "0") + " / 10";
+  }
+  const photos = new IntersectionObserver(
+    (entries) => {
+      for (const item of entries)
+        if (item.isIntersecting) {
+          const img = item.target;
+          img.src = img.dataset.src;
+          photos.unobserve(img);
+        }
+    },
+    { rootMargin: "330px" },
+  );
+  pics.forEach((p) => photos.observe(p.firstElementChild));
+  const step = () => pics[1].offsetLeft - pics[0].offsetLeft;
+  gal.onscroll = () =>
+    select(Math.max(0, Math.min(9, Math.round(gal.scrollLeft / step()))));
+  document
+    .querySelectorAll(".controls button")
+    .forEach(
+      (btn, i) =>
+        (btn.onclick = () =>
+          gal.scrollTo({
+            left: ((pos + (i ? 1 : 9)) % 10) * step(),
+            behavior: reduced ? "instant" : "smooth",
+          })),
+    );
+  select(0);
+  function tick() {
+    const sec = Math.max(
+      0,
+      Math.floor((Date.parse("2027-02-06T15:45:00-06:00") - Date.now()) / 1000),
+    );
+    $("#clock").innerHTML = [86400, 3600, 60, 1]
+      .map(
+        (v, i) =>
+          "<span><strong>" +
+          String(Math.floor(sec / v) % [1e6, 24, 60, 60][i]).padStart(2, "0") +
+          "</strong>" +
+          ["Días", "Horas", "Minutos", "Segundos"][i] +
+          "</span>",
+      )
+      .join("");
+  }
+  tick();
+  setInterval(tick, 1000);
+  let audio,
+    timer,
+    note = 0;
+  const sound = $(".sound");
+  function play() {
+    const t = audio.currentTime;
+    const o = audio.createOscillator(),
+      g = audio.createGain();
+    o.frequency.value = [
+      293.66, 440, 587.33, 739.99, 659.25, 440, 277.18, 440, 554.37, 659.25,
+      554.37, 440, 246.94, 369.99, 493.88, 587.33, 493.88, 369.99, 196, 293.66,
+      392, 493.88, 440, 329.63,
+    ][note++ % 24];
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.053, t + 0.035);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 2.6);
+    o.connect(g).connect(audio.destination);
+    o.start();
+    o.stop(t + 2.7);
+  }
+  sound.onclick = () => {
+    if (!audio) {
+      audio = new AudioContext();
+      play();
+      timer = setInterval(play, 490);
+    } else {
+      clearInterval(timer);
+      audio.close();
+      audio = null;
+    }
+    sound.setAttribute("aria-pressed", !!audio);
+    sound.setAttribute(
+      "aria-label",
+      audio ? "Pausar música" : "Activar música",
+    );
+  };
 }
