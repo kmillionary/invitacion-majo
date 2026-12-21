@@ -167,7 +167,7 @@ export async function mount({ call, logout, root, esc }) {
  <dialog id="drawer" aria-label="Métricas"></dialog>
  <aside><div class="heading"><h2>Métricas</h2>${btn("closeStats", "close", "Cerrar métricas")}</div>
  <label>Tendencia acumulada<select id="days"><option value="7">Últimos 7 días</option><option value="30" selected>Últimos 30 días</option><option value="90">Últimos 90 días</option></select></label><div id="lines"></div></aside>
- <dialog id="accesses" aria-label="Administrar accesos"><div class="heading"><h2>Accesos</h2>${btn("closeAccess", "close", "Cerrar accesos")}</div><form><label>Correo del administrador<input type="email" placeholder="nombre@correo.com" required></label><button class="button">Autorizar</button><div role="alert"></div></form><div id="managers"></div></dialog>`;
+ <dialog id="accesses" aria-label="Administrar accesos" aria-describedby="access-help"><div class="heading"><h2>Accesos</h2>${btn("closeAccess", "close", "Cerrar accesos")}</div><p id="access-help">Ingresa el correo del nuevo administrador para darle acceso al panel.</p><form><label>Correo del administrador<input type="email" placeholder="nombre@correo.com" required></label><button class="button">Autorizar</button><div role="alert"></div></form><div id="managers"></div></dialog>`;
   const wide = matchMedia("(min-width: 1040px)");
   function place() {
     $("#drawer").close();

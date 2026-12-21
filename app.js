@@ -218,7 +218,7 @@ async function logout() {
   }
 }
 async function dashboard() {
-  const { mount } = await import("./panel.js?v=1");
+  const { mount } = await import("./panel.js?v=2");
   await mount({ call, logout, root, esc });
 }
 async function init() {
