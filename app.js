@@ -349,35 +349,65 @@ function start() {
   tick();
   setInterval(tick, 1000);
   const sound = $(".sound");
-  const music = $("#music");
-  function toggleMusic() {
-    const opening = music.hidden;
-    music.hidden = !opening;
-    sound.setAttribute("aria-expanded", String(opening));
-    sound.setAttribute(
-      "aria-label",
-      opening ? "Cerrar y detener la música" : "Escuchar Know Who You Are",
-    );
-    if (!opening) {
-      music.querySelector("iframe")?.remove();
-      sound.focus({ preventScroll: true });
-      return;
+  const status = $("#music-status");
+  let context, source;
+  sound.onclick = async () => {
+    if (sound.disabled) return;
+    sound.disabled = true;
+    sound.setAttribute("aria-busy", "true");
+    status.textContent = "";
+    try {
+      context ??= new AudioContext();
+      if (source && context.state === "running") {
+        await context.suspend();
+      } else {
+        await context.resume();
+        if (!source) {
+          status.textContent = "Cargando música…";
+          const response = await fetch("te-vaka.mp3");
+          if (!response.ok) throw new Error("Audio no disponible");
+          const buffer = await context.decodeAudioData(
+            await response.arrayBuffer(),
+          );
+          source = createLoop(context, buffer);
+          status.textContent = "";
+        }
+      }
+    } catch {
+      status.textContent =
+        "No se pudo reproducir la música. Toca la nota para reintentar.";
+    } finally {
+      const playing = !!source && context.state === "running";
+      sound.setAttribute("aria-pressed", String(playing));
+      sound.setAttribute(
+        "aria-label",
+        playing ? "Pausar música" : "Reproducir música de Te Vaka",
+      );
+      sound.removeAttribute("aria-busy");
+      sound.disabled = false;
     }
-    const player = document.createElement("iframe");
-    player.title = "Know Who You Are · Moana";
-    const track = new URL(music.querySelector("a").href).searchParams.get("v");
-    player.src =
-      "https://www.youtube-nocookie.com/embed/" +
-      track +
-      "?autoplay=1&playsinline=1&loop=1&playlist=" +
-      track +
-      "&rel=0";
-    player.allow = "autoplay; encrypted-media; picture-in-picture";
-    player.referrerPolicy = "strict-origin-when-cross-origin";
-    music.querySelector("a").before(player);
+  };
+}
+
+// The file fades out at 2:37. Mix its intro over that fade once, then
+// loop from the next sample so the guitar continues without a timer or seek.
+function createLoop(context, buffer) {
+  const rate = buffer.sampleRate;
+  const end = Math.min(buffer.length, 157 * rate);
+  const overlap = 5 * rate;
+  for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+    const samples = buffer.getChannelData(channel);
+    for (let i = 0; i < overlap; i++) {
+      const gain = Math.sin((Math.min(1, i / (2.1 * rate)) * Math.PI) / 2);
+      samples[end - overlap + i] += samples[i] * gain;
+    }
   }
-  sound.onclick = $("#music button").onclick = toggleMusic;
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !music.hidden) toggleMusic();
-  });
+  const node = context.createBufferSource();
+  node.buffer = buffer;
+  node.loop = true;
+  node.loopStart = overlap / rate;
+  node.loopEnd = end / rate;
+  node.connect(context.destination);
+  node.start(0, 1.65);
+  return node;
 }
