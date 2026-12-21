@@ -7,7 +7,18 @@ const endpoint = local
   : "https://majo-xv-2027.kerp.workers.dev";
 let token, email, expiryTimer;
 const sessionKey = admin ? "mj-admin" : "mj-guest";
+// A draft never authenticates a guest. A verified token is required for the pass.
+const draftKey = "mj-rsvp-draft";
+function draft(value) {
+  if (admin) return;
+  try {
+    if (value === null) sessionStorage.removeItem(draftKey);
+    else if (value) sessionStorage.setItem(draftKey, JSON.stringify(value));
+    else return JSON.parse(sessionStorage.getItem(draftKey));
+  } catch {}
+}
 function remember(value) {
+  draft(null);
   token = value;
   try {
     if (value) localStorage.setItem(sessionKey, value);
@@ -16,9 +27,10 @@ function remember(value) {
 }
 window.addEventListener("storage", (event) => {
   if (
-    token &&
-    (event.key === sessionKey || event.key === null) &&
-    event.newValue !== token
+    (event.key === sessionKey &&
+      event.newValue !== token &&
+      (token || !admin)) ||
+    (event.key === null && token)
   )
     location.reload();
 });
@@ -49,7 +61,11 @@ async function call(path, data = {}) {
   ) {
     remember(null);
     if (document.body.classList.contains("ready")) location.reload();
-    else login();
+    else {
+      login();
+      root.querySelector("[role=alert]").textContent =
+        "Vuelve a verificar tu correo para consultar tu pase.";
+    }
     throw new Error(json.error);
   }
   if (admin && path === "admin" && json.remainingMs) {
@@ -127,24 +143,38 @@ function login() {
     "Enviar código",
     async (data) => {
       email = data.email;
+      const until = Date.now() + 600000;
       const result = await call("code", { email });
-      form(
-        "<p>Escribe el código que enviamos a <b>" +
-          esc(email) +
-          '</b>. Tienes 10 minutos para usarlo.</p><label>Código de acceso<input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label><button type="button" id="back">Cambiar correo o reenviar</button>',
-        "Verificar código",
-        async (data) => {
-          const r = await call("verify", { email, code: data.code });
-          remember(r.token);
-          if (admin) return dashboard();
-          if (r.invite) return ticket(r.invite);
-          details(false, r.companions);
-        },
-      );
-      $("#back").onclick = login;
-      if (local && result.code) $("input[name=code]").value = result.code;
+      draft({ email, until });
+      verification(result.code);
     },
   );
+  if (!admin) {
+    const field = root.querySelector("[name=email]");
+    field.value = draft()?.email || "";
+    field.oninput = () => draft({ email: field.value });
+  }
+}
+function verification(testCode, restoring = false) {
+  form(
+    "<p>Escribe el código que enviamos a <b>" +
+      esc(email) +
+      '</b>. Tienes 10 minutos desde el envío para usarlo.</p><label>Código de acceso<input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label><button type="button" id="back">Cambiar correo o reenviar</button>',
+    "Verificar código",
+    async (data) => {
+      const r = await call("verify", { email, code: data.code });
+      remember(r.token);
+      if (admin) return dashboard();
+      if (r.invite) return ticket(r.invite);
+      details(false, r.companions);
+    },
+    restoring,
+  );
+  $("#back").onclick = () => {
+    draft({ email });
+    login();
+  };
+  if (local && testCode) $("input[name=code]").value = testCode;
 }
 const nameField = (label, key) =>
   "<label>" +
@@ -204,6 +234,7 @@ function calendarMenu(source) {
 }
 function ticket(r, restoring = false) {
   const names = [r.name, ...JSON.parse(r.guests)];
+  $('a[href="#asistencia"]').textContent = "Ver mi pase";
   $(".paper").classList.add("confirmed");
   $(".paper h2").textContent = "¡Qué alegría verte pronto!";
   $(".paper > p").hidden = true;
@@ -255,8 +286,21 @@ async function init() {
       const { invite, companions } = await call("session");
       return invite ? ticket(invite, true) : details(true, companions);
     }
+    const pending = draft();
+    if (pending?.email && pending.until > Date.now()) {
+      email = pending.email;
+      return verification(undefined, true);
+    }
     const { enabled } = await call("status");
-    if (enabled) return login();
+    if (enabled) {
+      login();
+      if (pending?.until) {
+        draft({ email: pending.email });
+        root.querySelector("[role=alert]").textContent =
+          "El código venció. Solicita uno nuevo para continuar.";
+      }
+      return;
+    }
     root.textContent = admin
       ? "Acceso pendiente de configuración."
       : "Las confirmaciones se habilitarán pronto.";
