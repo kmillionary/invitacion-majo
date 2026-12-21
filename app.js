@@ -29,7 +29,14 @@ async function call(path, data = {}) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       admin,
-      token: ["admin", "access", "confirm", "logout", "session"].includes(path)
+      token: [
+        "admin",
+        "capacity",
+        "access",
+        "confirm",
+        "logout",
+        "session",
+      ].includes(path)
         ? token
         : undefined,
       ...data,
@@ -38,7 +45,7 @@ async function call(path, data = {}) {
   const json = await response.json();
   if (
     [401, 403].includes(response.status) &&
-    ["admin", "access", "session", "confirm"].includes(path)
+    ["admin", "capacity", "access", "session", "confirm"].includes(path)
   ) {
     remember(null);
     if (document.body.classList.contains("ready")) location.reload();
@@ -72,7 +79,7 @@ function form(content, submit, fn, restoring = false) {
   const step = detailsStep ? 3 : code ? 2 : 1;
   const legend = admin
     ? ""
-    : `<div class="step">${badge(detailsStep ? "grupo" : code ? "check" : "sobre")} Paso ${step} de 3 · ${detailsStep ? "Invitados" : code ? "Verificación" : "Correo"}</div>`;
+    : `<div class="step">${badge(detailsStep ? "grupo" : code ? "check" : "sobre")} Paso ${step} de 3 · ${detailsStep ? "Tus datos" : code ? "Verificación" : "Correo"}</div>`;
   root.innerHTML =
     "<form>" +
     legend +
@@ -131,7 +138,7 @@ function login() {
           remember(r.token);
           if (admin) return dashboard();
           if (r.invite) return ticket(r.invite);
-          details();
+          details(false, r.companions);
         },
       );
       $("#back").onclick = login;
@@ -147,10 +154,14 @@ const nameField = (label, key) =>
   '" autocomplete="' +
   (key === "name" ? "name" : "off") +
   '" maxlength="90" minlength="2" required></label>';
-function details(restoring = false) {
+function details(restoring = false, companions = false) {
   form(
     nameField("Tu nombre completo", "name") +
-      '<label>WhatsApp<input type="tel" name="phone" autocomplete="tel" required maxlength="24" placeholder="+502 0000 0000"></label><label>¿Quién viene contigo?<select id="count"><option value="0">Solo yo</option><option value="1">1 acompañante</option><option value="2">2 acompañantes</option></select></label><div id="others"></div><p>Revisa los nombres antes de confirmar. Se guardará una sola invitación por correo.</p>',
+      '<label>WhatsApp<input type="tel" name="phone" autocomplete="tel" required maxlength="24" placeholder="+502 0000 0000"></label>' +
+      (companions
+        ? '<label>¿Quién viene contigo?<select id="count"><option value="0">Solo yo</option><option value="1">1 acompañante</option><option value="2">2 acompañantes</option></select></label><div id="others"></div>'
+        : "") +
+      "<p>Revisa tus datos antes de confirmar. Se guardará una sola invitación por correo.</p>",
     "Confirmar asistencia",
     async (data) =>
       ticket(
@@ -158,7 +169,9 @@ function details(restoring = false) {
           await call("confirm", {
             name: data.name,
             phone: data.phone,
-            guests: [data.one, data.two].filter(Boolean),
+            guests: companions
+              ? [data.one, data.two].filter(Boolean)
+              : undefined,
           })
         ).invite,
       ),
@@ -169,6 +182,7 @@ function details(restoring = false) {
     '<button id="exit">Cerrar sesión</button>',
   );
   $("#exit").onclick = logout;
+  if (!companions) return;
   $("#count").onchange = () => {
     const first = $("[name=one]")?.value || "",
       n = Number($("#count").value);
@@ -198,7 +212,7 @@ function ticket(r, restoring = false) {
      .slice(1)
      .map((n) => "<div>" + esc(n) + "</div>")
      .join("")}
-   <p>${names.length} de 3 lugares · 6 de febrero de 2027</p>
+   <p>6 de febrero de 2027</p>
    ${places}
    <a href="majo.ics" class="button" download="XV-de-Majo.ics">${badge("calendario")}Guardar en calendario</a>
    <p class="signoff">¡Gracias por acompañarme!</p>
@@ -218,7 +232,7 @@ async function logout() {
   }
 }
 async function dashboard() {
-  const { mount } = await import("./panel.js?v=mj2");
+  const { mount } = await import("./panel.js?v=cupos");
   await mount({ call, logout, root, esc });
 }
 async function init() {
@@ -228,8 +242,8 @@ async function init() {
     } catch {}
     if (token) {
       if (admin) return await dashboard();
-      const { invite } = await call("session");
-      return invite ? ticket(invite, true) : details(true);
+      const { invite, companions } = await call("session");
+      return invite ? ticket(invite, true) : details(true, companions);
     }
     const { enabled } = await call("status");
     if (enabled) return login();

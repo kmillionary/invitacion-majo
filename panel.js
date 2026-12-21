@@ -161,7 +161,7 @@ export async function mount({ call, logout, root, esc }) {
    .join("")}</select></label>
  <label>Orden<select id="sort"><option value="new">Más recientes</option><option value="old">Más antiguas</option><option value="az">Nombre A–Z</option><option value="za">Nombre Z–A</option></select></label>
  <button id="reset">Limpiar</button></div>
- <table aria-label="Invitaciones confirmadas"><thead><tr><th>Titular</th><th>WhatsApp</th><th>Grupo</th><th>Correos</th><th>Fecha</th><th></th></tr></thead><tbody></tbody></table>
+ <table aria-label="Invitaciones confirmadas"><thead><tr><th>Titular</th><th>WhatsApp</th><th>Asist. / cupo</th><th>Correos</th><th>Fecha</th><th></th></tr></thead><tbody></tbody></table>
  <div class="pages"><span id="range" aria-live="polite"></span><select id="limit" aria-label="Filas por página"><option>10</option><option>25</option><option>50</option></select>${btn("prev", "prev", "Página anterior")}<span id="page"></span>${btn("next", "next", "Página siguiente")}</div>
  </div></div></div>
  <dialog id="drawer" aria-label="Métricas"></dialog>
@@ -215,9 +215,10 @@ export async function mount({ call, logout, root, esc }) {
     const start = (page - 1) * limit;
     const active = Number(!!size) + Number(!!state);
     $("#filter span").textContent = "Filtros" + (active ? " · " + active : "");
+    const seats = filtered.reduce((s, r) => s + (r.seats ?? r.size), 0);
     const total = filtered.reduce((s, r) => s + r.size, 0);
     $("#summary").textContent =
-      `${n} ${n === 1 ? "invitación" : "invitaciones"} · ${total} ${total === 1 ? "asistente" : "asistentes"}`;
+      `${n} ${n === 1 ? "invitación" : "invitaciones"} · ${total} ${total === 1 ? "asistente" : "asistentes"} · ${seats} ${seats === 1 ? "lugar" : "lugares"}`;
     $("#range").textContent = n
       ? `${start + 1}–${Math.min(start + limit, n)} de ${n}`
       : "0 resultados";
@@ -235,12 +236,41 @@ export async function mount({ call, logout, root, esc }) {
             .join("")
             .toUpperCase();
           const when = date.format(r.created);
-          return `<tr class="record"><td><div class="who"><span class="avatar">${esc(initials)}</span><div><b>${esc(r.name)}</b><div>${esc(r.email)}</div></div></div></td><td>${esc(r.phone)}</td><td><span class="group">${icon("people")}${r.size}</span></td><td><span class="pill ${r.status}">${states[r.status]}</span></td><td>${when}</td>
+          return `<tr class="record"><td><div class="who"><span class="avatar">${esc(initials)}</span><div><b>${esc(r.name)}</b><div>${esc(r.email)}</div></div></div></td><td>${esc(r.phone)}</td><td><span class="group">${icon("people")}${r.size}/${r.seats ?? r.size}</span></td><td><span class="pill ${r.status}">${states[r.status]}</span></td><td>${when}</td>
  <td><button aria-controls="detail${i}" aria-label="Detalles de ${esc(r.name).replaceAll('"', "&quot;")}" aria-expanded="false">${icon("next")}</button></td></tr>
- <tr id="detail${i}" hidden><td colspan="6"><div class="detail"><div><b>Titular</b>${esc(r.name)}<br>${esc(r.email)}<br>${esc(r.phone)}</div><div><b>Acompañantes</b>${r.guests.map(esc).join("<br>") || "Sin acompañantes"}</div><div><b>Correos</b>${r.mails.map(([kind, v]) => types[kind] + " · " + states[v]).join("<br>") || "Pendiente"}</div><div><b>Confirmación</b>${when}</div></div></td></tr>`;
+ <tr id="detail${i}" hidden><td colspan="6"><div class="detail"><div><b>Titular</b>${esc(r.name)}<br>${esc(r.email)}<br>${esc(r.phone)}</div><div><b>Acompañantes</b>${r.guests.map(esc).join("<br>") || "Sin acompañantes"}</div><div><b>Correos</b>${r.mails.map(([kind, v]) => types[kind] + " · " + states[v]).join("<br>") || "Pendiente"}</div><div><b>Confirmación</b>${when}</div><form class="capacity"><label>Cupo total, incluido el titular<input type="number" aria-label="Cupo total" required min="${r.size}" step="1" inputmode="numeric" value="${r.seats ?? r.size}"></label><button class="button">Guardar cupo</button><span role="status"></span></form></div></td></tr>`;
         })
         .join("") ||
       `<tr><td class="empty" colspan="6">${data.list.length ? "Sin coincidencias. Prueba con otro nombre o cambia los filtros." : "Aún no hay invitaciones confirmadas."}</td></tr>`;
+    document.querySelectorAll(".capacity").forEach((form, i) => {
+      const r = filtered[start + i];
+      form.onsubmit = async (event) => {
+        event.preventDefault();
+        const button = form.querySelector("button"),
+          field = form.querySelector("input"),
+          msg = form.querySelector("[role=status]");
+        button.disabled = true;
+        field.disabled = true;
+        msg.textContent = "Guardando…";
+        try {
+          const { seats } = await call("capacity", {
+            target: r.email,
+            seats: field.valueAsNumber,
+          });
+          r.seats = seats;
+          if (!form.isConnected) return;
+          show();
+          const detail = $("#detail" + i);
+          detail.previousElementSibling.querySelector("button").click();
+          detail.querySelector("[role=status]").textContent = "Cupo guardado";
+        } catch (error) {
+          msg.textContent = error.message;
+        } finally {
+          button.disabled = false;
+          field.disabled = false;
+        }
+      };
+    });
   }
   $("tbody").onclick = (e) => {
     const row = e.target.closest(".record");
