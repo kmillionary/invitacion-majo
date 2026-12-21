@@ -654,18 +654,18 @@ h1 span {
 }
 @media (prefers-reduced-motion: no-preference) {
   .intro h1 {
-    animation: ink 1.65s 0.12s cubic-bezier(0.22, 0.8, 0.34, 1) both;
+    animation: ink 1.65s 0.12s cubic-bezier(0.22, 0.8, 0.34, 1) backwards;
   }
   .intro .open {
     animation: enter 1s 0.5s backwards;
   }
   @keyframes ink {
     from {
-      clip-path: inset(0 100% 0 0);
+      clip-path: inset(-0.25em 105% -0.2em -5%);
       opacity: 0.25;
     }
     to {
-      clip-path: inset(0 -5% 0 -5%);
+      clip-path: inset(-0.25em -5% -0.2em -5%);
       opacity: 1;
     }
   }
