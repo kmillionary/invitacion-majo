@@ -82,7 +82,7 @@ async function card(ticket, names) {
   if (banner.naturalWidth) ctx.drawImage(banner, 0, 0, 560, 154);
   else {
     text("MIS XV AÑOS", 56, "16px Sans", gold);
-    text("MaríaJosé", 120, "60px Flor");
+    text("Maríajosé", 120, "60px Flor");
   }
   const label = "ASISTENCIA CONFIRMADA";
   ctx.font = "14px Sans";
@@ -124,7 +124,7 @@ async function card(ticket, names) {
       (blob) =>
         blob
           ? resolve(
-              new File([blob], "XV-de-MariaJose.png", { type: "image/png" }),
+              new File([blob], "XV-de-Mariajose.png", { type: "image/png" }),
             )
           : reject(new Error("PNG")),
       "image/png",
@@ -171,7 +171,7 @@ export async function enableSharing(ticket, names) {
     msg.textContent = "";
     try {
       if (navigator.share && navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title: "XV de MaríaJosé" });
+        await navigator.share({ files: [file], title: "XV de Maríajosé" });
         return;
       }
     } catch (err) {

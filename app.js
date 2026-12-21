@@ -273,7 +273,7 @@ function ticket(r, restoring = false) {
     )
     .join("");
   root.innerHTML = `<div class="ticket" tabindex="-1">
-   <img class="pass-art" src="correo/majo.jpg?v=mj2" width="560" height="154" alt="MaríaJosé · Mis XV años">
+   <img class="pass-art" src="correo/majo.jpg?v=mj3" width="560" height="154" alt="Maríajosé · Mis XV años">
    <div class="pass-body">
    <div class="step">${badge("check")} Asistencia confirmada</div>
    <h3>${esc(names[0])}</h3>
@@ -297,7 +297,7 @@ function ticket(r, restoring = false) {
     $(".ticket").scrollIntoView({ block: "center" });
   }
   const pass = $(".ticket");
-  import("./pase.js?v=1")
+  import("./pase.js?v=mj3")
     .then(({ enableSharing }) => enableSharing(pass, names))
     .catch(() => {
       pass.querySelector(".pass-actions").textContent =
@@ -314,7 +314,7 @@ async function logout() {
   }
 }
 async function dashboard() {
-  const { mount } = await import("./panel.js?v=cal1");
+  const { mount } = await import("./panel.js?v=mj3");
   await mount({ call, logout, root, esc });
 }
 async function init() {

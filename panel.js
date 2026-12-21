@@ -182,7 +182,7 @@ export async function mount({ call, logout, root, esc }) {
   await load();
   document.body.classList.add("ready");
   root.innerHTML = `
- <nav><div class="brand"><img src="apple-touch-icon.png" alt="">MaríaJosé</div>
+ <nav><div class="brand"><img src="apple-touch-icon.png" alt="">Maríajosé</div>
  ${data.managers ? btn("access", "key", "Administrar accesos") : ""}${btn("refresh", "refresh", "Actualizar")}${btn("exit", "exit", "Cerrar sesión")}</nav>
  <div class="layout"><div id="rail"></div><div class="content">
  <small>Mis XV años · 06 feb 2027</small>
