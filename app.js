@@ -1,3 +1,4 @@
+import { companionFields, editCompanions } from "./companions.js?v=1";
 const $ = (s) => document.querySelector(s),
   admin = document.body.classList.contains("admin"),
   root = $("#rsvp");
@@ -44,6 +45,7 @@ async function call(path, data = {}) {
       token: [
         "admin",
         "capacity",
+        "companions",
         "access",
         "confirm",
         "logout",
@@ -210,19 +212,18 @@ function details({ sitekey, companions }) {
     nameField("Tu nombre completo", "name") +
       emailField +
       '<label>WhatsApp<input type="tel" name="phone" autocomplete="tel" required maxlength="24" placeholder="+502 0000 0000"></label>' +
-      (companions
-        ? '<label>¿Quién viene contigo?<select id="count"><option value="0">Solo yo</option><option value="1">1 acompañante</option><option value="2">2 acompañantes</option></select></label><div id="others"></div>'
-        : "") +
+      (companions ? '<div class="companion-fields"></div>' : "") +
       '<p>Te enviaremos tu pase y dos recordatorios por correo.</p><div id="automatic-check"></div>',
     "Confirmar asistencia",
     async (data) => {
+      const guests = readGuests?.();
       const proof = await challenge(sitekey);
       const r = await call("confirm", {
         name: data.name,
         email: data.email,
         phone: data.phone,
         challenge: proof,
-        guests: companions ? [data.one, data.two].filter(Boolean) : undefined,
+        guests,
       });
       remember(r.token);
       ticket(r.invite);
@@ -232,23 +233,22 @@ function details({ sitekey, companions }) {
   const saved = draft();
   for (const field of ["name", "email", "phone"])
     el.elements.namedItem(field).value = saved?.[field] || "";
+  const readGuests = companions
+    ? companionFields(
+        el.querySelector(".companion-fields"),
+        saved?.guests,
+        4,
+        () => el.oninput(),
+      )
+    : null;
   el.oninput = () => {
     const { name, email, phone } = Object.fromEntries(new FormData(el));
-    draft({ name, email, phone });
+    draft({ name, email, phone, guests: readGuests?.() });
   };
   if (sitekey)
     el.addEventListener("focusin", () => loadTurnstile().catch(() => {}), {
       once: true,
     });
-  if (!companions) return;
-  $("#count").onchange = () => {
-    const first = $("[name=one]")?.value || "",
-      n = Number($("#count").value);
-    $("#others").innerHTML =
-      (n ? nameField("Nombre completo del acompañante 1", "one") : "") +
-      (n > 1 ? nameField("Nombre completo del acompañante 2", "two") : "");
-    if (n) $("[name=one]").value = first;
-  };
 }
 function calendarMenu(source) {
   return `<details class="calendar-menu"><summary class="button">${badge("calendario")}Guardar en calendario</summary><div>${Object.entries(
@@ -281,6 +281,8 @@ function ticket(r, restoring = false) {
      .slice(1)
      .map((n) => "<div>" + esc(n) + "</div>")
      .join("")}
+   <button type="button" class="edit-companions">${names.length > 1 ? "Editar acompañantes" : "Agregar acompañantes"}</button>
+   <div role="status" class="guest-status"></div>
    <p>6 de febrero de 2027</p>
    ${places}
    ${calendarMenu("ticket")}
@@ -297,6 +299,30 @@ function ticket(r, restoring = false) {
     $(".ticket").scrollIntoView({ block: "center" });
   }
   const pass = $(".ticket");
+  const edit = pass.querySelector(".edit-companions");
+  edit.onclick = async () => {
+    edit.disabled = true;
+    try {
+      const { invite } = await call("session");
+      if (!invite) return location.reload();
+      const previous = JSON.parse(invite.guests);
+      if (invite.guests !== r.guests) ticket(invite, true);
+      editCompanions({
+        name: invite.name,
+        guests: previous,
+        seats: invite.seats,
+        save: async (guests) => {
+          const saved = await call("companions", { previous, guests });
+          ticket({ ...invite, guests: JSON.stringify(saved.guests) }, true);
+          $(".guest-status").textContent = "Acompañantes actualizados";
+        },
+      });
+    } catch (err) {
+      pass.querySelector(".guest-status").textContent = err.message;
+    } finally {
+      edit.disabled = false;
+    }
+  };
   import("./pase.js?v=mj3")
     .then(({ enableSharing }) => enableSharing(pass, names))
     .catch(() => {
@@ -314,7 +340,7 @@ async function logout() {
   }
 }
 async function dashboard() {
-  const { mount } = await import("./panel.js?v=mj3");
+  const { mount } = await import("./panel.js?v=grupo1");
   await mount({ call, logout, root, esc });
 }
 async function init() {

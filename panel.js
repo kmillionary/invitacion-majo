@@ -1,3 +1,4 @@
+import { editCompanions } from "./companions.js?v=1";
 const $ = (s) => document.querySelector(s);
 const paths = {
   search: "M17 17l5 5 M19 10.5a8.5 8.5 0 1 1-17 0 8.5 8.5 0 1 1 17 0",
@@ -187,12 +188,12 @@ export async function mount({ call, logout, root, esc }) {
  <div class="layout"><div id="rail"></div><div class="content">
  <small>Mis XV años · 06 feb 2027</small>
  <div class="heading"><h1>Invitados</h1><button id="metrics">${icon("chart")}Métricas</button></div>
- <div id="summary"></div><div id="error" role="alert"></div>
+ <div id="summary"></div><div id="feedback" role="status"></div><div id="error" role="alert"></div>
  <div class="sheet">
  <div class="tools"><div class="search">${icon("search")}<input id="search" type="search" placeholder="Buscar invitados" aria-label="Buscar por nombre, acompañante, correo o teléfono"></div>
  <button id="filter" aria-expanded="false" aria-controls="filters">${icon("filter")}<span>Filtros</span></button></div>
  <div id="filters" hidden>
- <label>Grupo<select id="size"><option value="">Todos</option><option value="1">1 persona</option><option value="2">2 personas</option><option value="3">3 personas</option></select></label>
+ <label>Grupo<select id="size"><option value="">Todos</option><option value="1">1 persona</option><option value="2">2 personas</option><option value="3">3 personas</option><option value="4">4 personas</option></select></label>
  <label>Correos<select id="state"><option value="">Todos</option>${Object.entries(
    states,
  )
@@ -254,7 +255,7 @@ export async function mount({ call, logout, root, esc }) {
     const start = (page - 1) * limit;
     const active = Number(!!size) + Number(!!state);
     $("#filter span").textContent = "Filtros" + (active ? " · " + active : "");
-    const seats = filtered.reduce((s, r) => s + (r.seats ?? r.size), 0);
+    const seats = filtered.reduce((s, r) => s + (r.seats ?? 4), 0);
     const total = filtered.reduce((s, r) => s + r.size, 0);
     $("#summary").textContent =
       `${n} ${n === 1 ? "invitación" : "invitaciones"} · ${total} ${total === 1 ? "asistente" : "asistentes"} · ${seats} ${seats === 1 ? "lugar" : "lugares"}`;
@@ -275,14 +276,36 @@ export async function mount({ call, logout, root, esc }) {
             .join("")
             .toUpperCase();
           const when = date.format(r.created);
-          return `<tr class="record"><td><div class="who"><span class="avatar">${esc(initials)}</span><div><b>${esc(r.name)}</b><div>${esc(r.email)}</div></div></div></td><td>${esc(r.phone)}</td><td><span class="group">${icon("people")}${r.size}/${r.seats ?? r.size}</span></td><td><span class="pill ${r.status}">${states[r.status]}</span></td><td>${when}</td>
+          return `<tr class="record"><td><div class="who"><span class="avatar">${esc(initials)}</span><div><b>${esc(r.name)}</b><div>${esc(r.email)}</div></div></div></td><td>${esc(r.phone)}</td><td><span class="group">${icon("people")}${r.size}/${r.seats ?? 4}</span></td><td><span class="pill ${r.status}">${states[r.status]}</span></td><td>${when}</td>
  <td><button aria-controls="detail${i}" aria-label="Detalles de ${esc(r.name).replaceAll('"', "&quot;")}" aria-expanded="false">${icon("next")}</button></td></tr>
- <tr id="detail${i}" hidden><td colspan="6"><div class="detail"><div><b>Titular</b>${esc(r.name)}<br>${esc(r.email)}<br>${esc(r.phone)}</div><div><b>Acompañantes</b>${r.guests.map(esc).join("<br>") || "Sin acompañantes"}</div><div><b>Correos</b>${r.mails.map(([kind, v]) => types[kind] + " · " + states[v]).join("<br>") || "Pendiente"}</div><div><b>Confirmación</b>${when}</div><form class="capacity"><label>Cupo total, incluido el titular<input type="number" aria-label="Cupo total" required min="${r.size}" step="1" inputmode="numeric" value="${r.seats ?? r.size}"></label><button class="button">Guardar cupo</button><span role="status"></span></form></div></td></tr>`;
+ <tr id="detail${i}" hidden><td colspan="6"><div class="detail"><div><b>Titular</b>${esc(r.name)}<br>${esc(r.email)}<br>${esc(r.phone)}</div><div><b>Acompañantes</b>${r.guests.map(esc).join("<br>") || "Sin acompañantes"}<br><button type="button" class="edit-companions">Editar acompañantes</button></div><div><b>Correos</b>${r.mails.map(([kind, v]) => types[kind] + " · " + states[v]).join("<br>") || "Pendiente"}</div><div><b>Confirmación</b>${when}</div><form class="capacity"><label>Cupo total, incluido el titular<input type="number" aria-label="Cupo total" required min="${r.size}" max="4" step="1" inputmode="numeric" value="${r.seats ?? 4}"></label><button class="button">Guardar cupo</button><span role="status"></span></form></div></td></tr>`;
         })
         .join("") ||
       `<tr><td class="empty" colspan="6">${data.list.length ? "Sin coincidencias. Prueba con otro nombre o cambia los filtros." : "Aún no hay invitaciones confirmadas."}</td></tr>`;
     document.querySelectorAll(".capacity").forEach((form, i) => {
       const r = filtered[start + i];
+      form.closest(".detail").querySelector(".edit-companions").onclick =
+        () => {
+          editCompanions({
+            name: r.name,
+            guests: r.guests,
+            seats: r.seats,
+            save: async (guests) => {
+              const updated = await call("companions", {
+                target: r.email,
+                guests,
+                previous: r.guests,
+              });
+              Object.assign(
+                r,
+                prepare({ ...r, guests: JSON.stringify(updated.guests) }),
+              );
+              render();
+              $("#feedback").textContent =
+                "Acompañantes actualizados · " + r.name;
+            },
+          });
+        };
       form.onsubmit = async (event) => {
         event.preventDefault();
         const button = form.querySelector("button"),
