@@ -60,12 +60,8 @@ async function call(path, data = {}) {
     ["admin", "capacity", "access", "session", "confirm"].includes(path)
   ) {
     remember(null);
-    if (document.body.classList.contains("ready")) location.reload();
-    else {
-      login();
-      root.querySelector("[role=alert]").textContent =
-        "Vuelve a verificar tu correo para consultar tu pase.";
-    }
+    if (admin) location.reload();
+    else return { invite: null };
     throw new Error(json.error);
   }
   if (admin && path === "admin" && json.remainingMs) {
@@ -89,30 +85,15 @@ const esc = (v) =>
 function badge(icon) {
   return `<img class="pass-icon" width="26" height="26" alt="" src="correo/${icon}.png">`;
 }
-function form(content, submit, fn, restoring = false) {
-  const code = content.includes('name="code"');
-  const detailsStep = content.includes('name="phone"');
-  const step = detailsStep ? 3 : code ? 2 : 1;
-  const legend = admin
-    ? ""
-    : `<div class="step">${badge(detailsStep ? "grupo" : code ? "check" : "sobre")} Paso ${step} de 3 · ${detailsStep ? "Tus datos" : code ? "Verificación" : "Correo"}</div>`;
+function form(content, submit, fn) {
   root.innerHTML =
     "<form>" +
-    legend +
     content +
     '<button class="button">' +
     submit +
     '</button><div role="alert"></div></form>';
   const el = root.querySelector("form"),
     btn = el.querySelector(".button");
-  if (!admin && step > 1) {
-    $(".paper h2").textContent = code ? "Revisa tu correo" : "¿Quiénes vienen?";
-    $(".paper > p").hidden = true;
-    if (!restoring) {
-      el.querySelector("input").focus({ preventScroll: true });
-      $(".paper").scrollIntoView({ block: "start" });
-    }
-  }
   el.onsubmit = async (ev) => {
     ev.preventDefault();
     btn.disabled = true;
@@ -130,51 +111,91 @@ function form(content, submit, fn, restoring = false) {
     }
   };
 }
+const emailField =
+  '<label>Correo electrónico<input name="email" type="email" autocomplete="email" placeholder="tu@correo.com" required maxlength="254"></label>';
 function login() {
-  if (!admin) {
-    $(".paper h2").textContent = "¿Me acompañas?";
-    $(".paper > p").hidden = false;
-  }
-  form(
-    '<label>Correo electrónico<input name="email" type="email" autocomplete="email" placeholder="tu@correo.com" required maxlength="254"></label>' +
-      (admin
-        ? ""
-        : "<p>Te enviaremos un código para confirmar o consultar tu invitación. Usaremos tus datos para organizar la fiesta y enviarte dos recordatorios.</p>"),
-    "Enviar código",
-    async (data) => {
-      email = data.email;
-      const until = Date.now() + 600000;
-      const result = await call("code", { email });
-      draft({ email, until });
-      verification(result.code);
-    },
-  );
-  if (!admin) {
-    const field = root.querySelector("[name=email]");
-    field.value = draft()?.email || "";
-    field.oninput = () => draft({ email: field.value });
-  }
+  form(emailField, "Enviar código", async (data) => {
+    email = data.email;
+    const result = await call("code", { email });
+    form(
+      "<p>Escribe el código que enviamos a <b>" +
+        esc(email) +
+        '</b>. Tienes 10 minutos desde el envío para usarlo.</p><label>Código de acceso<input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label><button type="button" id="back">Cambiar correo o reenviar</button>',
+      "Verificar código",
+      async (data) => {
+        const r = await call("verify", { email, code: data.code });
+        remember(r.token);
+        return dashboard();
+      },
+    );
+    $("#back").onclick = login;
+    if (local && result.code) $("input[name=code]").value = result.code;
+  });
 }
-function verification(testCode, restoring = false) {
-  form(
-    "<p>Escribe el código que enviamos a <b>" +
-      esc(email) +
-      '</b>. Tienes 10 minutos desde el envío para usarlo.</p><label>Código de acceso<input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label><button type="button" id="back">Cambiar correo o reenviar</button>',
-    "Verificar código",
-    async (data) => {
-      const r = await call("verify", { email, code: data.code });
-      remember(r.token);
-      if (admin) return dashboard();
-      if (r.invite) return ticket(r.invite);
-      details(false, r.companions);
-    },
-    restoring,
-  );
-  $("#back").onclick = () => {
-    draft({ email });
-    login();
-  };
-  if (local && testCode) $("input[name=code]").value = testCode;
+let scriptReady;
+function loadTurnstile() {
+  if (window.turnstile) return Promise.resolve();
+  if (!scriptReady)
+    scriptReady = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      const fail = () => {
+        scriptReady = undefined;
+        script.remove();
+        reject(
+          new Error(
+            "No se pudo cargar la verificación. Revisa tu conexión o desactiva el bloqueador e intenta de nuevo.",
+          ),
+        );
+      };
+      const timeout = setTimeout(fail, 15000);
+      script.src =
+        "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      script.onload = () => {
+        clearTimeout(timeout);
+        window.turnstile ? resolve() : fail();
+      };
+      script.onerror = () => {
+        clearTimeout(timeout);
+        fail();
+      };
+      document.head.append(script);
+    });
+  return scriptReady;
+}
+async function challenge(sitekey) {
+  if (local && sitekey === null) return "local-test";
+  await loadTurnstile();
+  const box = $("#automatic-check");
+  let widget, timer;
+  try {
+    return await new Promise((resolve, reject) => {
+      const fail = () =>
+        reject(
+          new Error(
+            "No se pudo completar la verificación automática. Intenta de nuevo.",
+          ),
+        );
+      timer = setTimeout(fail, 35000);
+      widget = window.turnstile.render(box, {
+        sitekey,
+        action: "rsvp",
+        language: "es",
+        theme: "light",
+        size: box.clientWidth < 300 ? "compact" : "flexible",
+        retry: "never",
+        callback: resolve,
+        "error-callback": () => {
+          fail();
+          return true;
+        },
+        "expired-callback": fail,
+        "timeout-callback": fail,
+      });
+    });
+  } finally {
+    clearTimeout(timer);
+    if (widget != null) window.turnstile.remove(widget);
+  }
 }
 const nameField = (label, key) =>
   "<label>" +
@@ -184,34 +205,41 @@ const nameField = (label, key) =>
   '" autocomplete="' +
   (key === "name" ? "name" : "off") +
   '" maxlength="90" minlength="2" required></label>';
-function details(restoring = false, companions = false) {
+function details({ sitekey, companions }) {
   form(
     nameField("Tu nombre completo", "name") +
+      emailField +
       '<label>WhatsApp<input type="tel" name="phone" autocomplete="tel" required maxlength="24" placeholder="+502 0000 0000"></label>' +
       (companions
         ? '<label>¿Quién viene contigo?<select id="count"><option value="0">Solo yo</option><option value="1">1 acompañante</option><option value="2">2 acompañantes</option></select></label><div id="others"></div>'
         : "") +
-      "<p>Revisa tus datos antes de confirmar. Se guardará una sola invitación por correo.</p>",
+      '<p>Te enviaremos tu pase y dos recordatorios por correo.</p><div id="automatic-check"></div>',
     "Confirmar asistencia",
-    async (data) =>
-      ticket(
-        (
-          await call("confirm", {
-            name: data.name,
-            phone: data.phone,
-            guests: companions
-              ? [data.one, data.two].filter(Boolean)
-              : undefined,
-          })
-        ).invite,
-      ),
-    restoring,
+    async (data) => {
+      const proof = await challenge(sitekey);
+      const r = await call("confirm", {
+        name: data.name,
+        email: data.email,
+        phone: data.phone,
+        challenge: proof,
+        guests: companions ? [data.one, data.two].filter(Boolean) : undefined,
+      });
+      remember(r.token);
+      ticket(r.invite);
+    },
   );
-  root.insertAdjacentHTML(
-    "beforeend",
-    '<button id="exit">Cerrar sesión</button>',
-  );
-  $("#exit").onclick = logout;
+  const el = root.querySelector("form");
+  const saved = draft();
+  for (const field of ["name", "email", "phone"])
+    el.elements.namedItem(field).value = saved?.[field] || "";
+  el.oninput = () => {
+    const { name, email, phone } = Object.fromEntries(new FormData(el));
+    draft({ name, email, phone });
+  };
+  if (sitekey)
+    el.addEventListener("focusin", () => loadTurnstile().catch(() => {}), {
+      once: true,
+    });
   if (!companions) return;
   $("#count").onchange = () => {
     const first = $("[name=one]")?.value || "",
@@ -283,24 +311,12 @@ async function init() {
     } catch {}
     if (token) {
       if (admin) return await dashboard();
-      const { invite, companions } = await call("session");
-      return invite ? ticket(invite, true) : details(true, companions);
+      const { invite } = await call("session");
+      if (invite) return ticket(invite, true);
+      remember(null);
     }
-    const pending = draft();
-    if (pending?.email && pending.until > Date.now()) {
-      email = pending.email;
-      return verification(undefined, true);
-    }
-    const { enabled } = await call("status");
-    if (enabled) {
-      login();
-      if (pending?.until) {
-        draft({ email: pending.email });
-        root.querySelector("[role=alert]").textContent =
-          "El código venció. Solicita uno nuevo para continuar.";
-      }
-      return;
-    }
+    const status = await call("status");
+    if (status.enabled) return admin ? login() : details(status);
     root.textContent = admin
       ? "Acceso pendiente de configuración."
       : "Las confirmaciones se habilitarán pronto.";
