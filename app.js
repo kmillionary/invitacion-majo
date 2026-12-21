@@ -14,6 +14,12 @@ async function call(path, data = {}) {
     body: JSON.stringify({ admin, token, ...data }),
   });
   const json = await response.json();
+  if (
+    admin &&
+    (response.status === 401 || response.status === 403) &&
+    ["admin", "access"].includes(path)
+  )
+    location.reload();
   if (!response.ok) throw new Error(json.error);
   return json;
 }
@@ -166,84 +172,8 @@ async function logout() {
   }
 }
 async function dashboard() {
-  const { stats, list, managers } = await call("admin");
-  const rows = list.map((r) => [
-    r.name,
-    r.email,
-    r.phone,
-    ...[JSON.parse(r.guests).join(", "), JSON.parse(r.guests).length + 1],
-    (r.mail || "")
-      .replaceAll("confirmed", "Confirmación")
-      .replaceAll("week", "Semana")
-      .replaceAll("eve", "Víspera")
-      .replaceAll("sent", "enviado")
-      .replaceAll("sending", "en proceso")
-      .replaceAll("failed", "fallido"),
-  ]);
-  const count = (kind) => stats.find((s) => s.kind === kind)?.total ?? 0;
-  const covers = count("cover"),
-    clicks = count("cta_open");
-  const visitors = stats.find((s) => s.kind === "cover")?.visitors ?? 0;
-  const rate = covers
-    ? (clicks / covers).toLocaleString("es-GT", {
-        style: "percent",
-        maximumFractionDigits: 1,
-      })
-    : "—";
-  const history = count("visit")
-    ? `<details><summary>Medición anterior</summary><p>${count("visit")} visitas · ${count("open")} aperturas por clic o desplazamiento. Estas cifras se excluyen de la tasa actual.</p></details>`
-    : "";
-  root.innerHTML =
-    `<p>Visitas a la portada: ${covers} · Navegadores estimados: ${visitors}</p>
-    <p>Clics en «Abrir invitación»: ${clicks} · Tasa de apertura: ${rate}</p>${history}<p>` +
-    rows.length +
-    " invitaciones · " +
-    rows.reduce((n, r) => n + r[4], 0) +
-    ' asistentes</p><input type="search" aria-label="Buscar" placeholder="Buscar nombre o correo"><div class="table"><table><thead><tr><th>Titular</th><th>Correo</th><th>WhatsApp</th><th>Acompañantes</th><th>Total</th><th>Correos</th></tr></thead><tbody></tbody></table></div><button id="refresh">Actualizar</button> · <button id="exit">Cerrar sesión</button>';
-  const show = () =>
-    ($("tbody").innerHTML = rows
-      .filter((row) =>
-        row.join(" ").toLowerCase().includes($("input").value.toLowerCase()),
-      )
-      .map(
-        (row) =>
-          "<tr>" + row.map((s) => "<td>" + esc(s) + "</td>").join("") + "</tr>",
-      )
-      .join(""));
-  show();
-  $("input").oninput = show;
-  $("#exit").onclick = logout;
-  if (managers) {
-    const access = document.createElement("form");
-    access.innerHTML =
-      '<label>Autorizar acceso al panel<input type="email" placeholder="Correo del administrador" required></label><button class="button">Autorizar</button><div role="alert"></div>';
-    root.append(access);
-    async function change(target, grant) {
-      try {
-        await call("access", { target, grant });
-        await dashboard();
-      } catch (err) {
-        access.querySelector("[role=alert]").textContent = err.message;
-      }
-    }
-    access.onsubmit = (event) => {
-      event.preventDefault();
-      change(access.querySelector("input").value, true);
-    };
-    for (const m of managers) {
-      const item = document.createElement("p");
-      item.textContent = m.email;
-      const remove = document.createElement("button");
-      remove.textContent = "Retirar acceso";
-      remove.onclick = () => {
-        if (confirm("¿Retirar acceso a " + m.email + "?"))
-          change(m.email, false);
-      };
-      item.append(remove);
-      root.append(item);
-    }
-  }
-  $("#refresh").onclick = () => dashboard().catch(logout);
+  const { mount } = await import("./panel.js?v=1");
+  await mount({ call, logout, root, esc });
 }
 async function init() {
   try {
