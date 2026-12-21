@@ -132,10 +132,6 @@ function draw(data) {
       return `<div class="metric"><div>${icon(symbol)}${label}</div><strong>${fmt(values.at(-1))}</strong><svg class="spark" role="img" aria-label="Hace ${days - 1} días, ${fmt(values[0])}. Hoy, ${fmt(values.at(-1))}" viewBox="0 0 240 28" preserveAspectRatio="none"><polyline points="${valid.length === 1 ? "232,14 240,14" : points}" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" fill="none" vector-effect="non-scaling-stroke"/></svg></div>`;
     })
     .join("");
-  const count = (k) => data.stats.find((s) => s.kind === k)?.total || 0;
-  if (count("visit"))
-    $("#lines").innerHTML +=
-      `<details><summary>Medición anterior</summary>${count("visit")} visitas y ${count("open")} aperturas por clic o desplazamiento, excluidas de la tasa actual.</details>`;
 }
 export async function mount({ call, logout, root, esc }) {
   let data,
