@@ -65,7 +65,19 @@ function prepare(r) {
     ),
   };
 }
-function trends({ history, today, list }, days) {
+const calendars = {
+  google: "Google Calendar",
+  apple: "Apple Calendar",
+  outlook: "Outlook",
+};
+const sources = {
+  landing: "Invitación",
+  ticket: "Pase",
+  confirmed: "Correo de confirmación",
+  week: "Una semana antes",
+  eve: "Un día antes",
+};
+function trends({ history, today, list, calendar = [] }, days) {
   const buckets = new Map(
     history.map((h) => [h.day, { ...h, invites: 0, people: 0 }]),
   );
@@ -83,7 +95,22 @@ function trends({ history, today, list }, days) {
     b.invites++;
     b.people += r.size;
   }
-  const sum = { covers: 0, browsers: 0, clicks: 0, invites: 0, people: 0 };
+  for (const { day, kind, total } of calendar) {
+    const provider = kind.split("_")[1];
+    const bucket = buckets.get(day) ?? {};
+    bucket[provider] = (bucket[provider] ?? 0) + total;
+    buckets.set(day, bucket);
+  }
+  const sum = {
+    google: 0,
+    apple: 0,
+    outlook: 0,
+    covers: 0,
+    browsers: 0,
+    clicks: 0,
+    invites: 0,
+    people: 0,
+  };
   const entries = [...buckets].sort(([a], [b]) => a.localeCompare(b));
   let j = 0;
   return Array.from({ length: days }, (_, i) => {
@@ -92,7 +119,7 @@ function trends({ history, today, list }, days) {
       .slice(0, 10);
     while (j < entries.length && entries[j][0] <= day) {
       const b = entries[j++][1];
-      for (const k in sum) sum[k] += b[k];
+      for (const k in sum) sum[k] += b[k] ?? 0;
     }
     return { ...sum, rate: sum.covers ? sum.clicks / sum.covers : null };
   });
@@ -107,6 +134,7 @@ function draw(data) {
     ["browsers", "Navegadores estimados", "browser"],
     ["clicks", "Clics en «Abrir invitación»", "click"],
     ["rate", "Tasa de apertura", "percent"],
+    ...Object.entries(calendars).map(([k, label]) => [k, label, "chart"]),
   ]
     .map(([key, label, symbol]) => {
       const values = series.map((s) => s[key]),
@@ -129,7 +157,18 @@ function draw(data) {
               style: key === "rate" ? "percent" : "decimal",
               maximumFractionDigits: 1,
             });
-      return `<div class="metric"><div>${icon(symbol)}${label}</div><strong>${fmt(values.at(-1))}</strong><svg class="spark" role="img" aria-label="Hace ${days - 1} días, ${fmt(values[0])}. Hoy, ${fmt(values.at(-1))}" viewBox="0 0 240 28" preserveAspectRatio="none"><polyline points="${valid.length === 1 ? "232,14 240,14" : points}" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" fill="none" vector-effect="non-scaling-stroke"/></svg></div>`;
+      const breakdown =
+        key in calendars
+          ? `<details><summary>Ver origen de los clics</summary>${Object.entries(
+              sources,
+            )
+              .map(
+                ([s, name]) =>
+                  `<div class="source">${name}<b>${data.stats.find((r) => r.kind === "cal_" + key + "_" + s)?.total ?? 0}</b></div>`,
+              )
+              .join("")}</details>`
+          : "";
+      return `${key === "google" ? '<h3 class="cal-title">Clics en calendarios</h3>' : ""}<div class="metric"><div>${icon(symbol)}${label}</div><strong>${fmt(values.at(-1))}</strong><svg class="spark" role="img" aria-label="Hace ${days - 1} días, ${fmt(values[0])}. Hoy, ${fmt(values.at(-1))}" viewBox="0 0 240 28" preserveAspectRatio="none"><polyline points="${valid.length === 1 ? "232,14 240,14" : points}" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" fill="none" vector-effect="non-scaling-stroke"/></svg>${breakdown}</div>`;
     })
     .join("");
 }

@@ -649,3 +649,23 @@ summary {
 .capacity [role="status"] {
   align-self: center;
 }
+.cal-title {
+  font:
+    27px/1.2 SerifM,
+    serif;
+  color: #ffdda6;
+  margin: 26px 0 6px;
+}
+.metric summary {
+  padding: 8px 0;
+  color: #fff2d6;
+}
+.metric details {
+  margin: 0;
+}
+.source {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 0;
+}

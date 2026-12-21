@@ -192,6 +192,16 @@ function details(restoring = false, companions = false) {
     if (n) $("[name=one]").value = first;
   };
 }
+function calendarMenu(source) {
+  return `<details class="calendar-menu"><summary class="button">${badge("calendario")}Guardar en calendario</summary><div>${Object.entries(
+    { google: "Google Calendar", apple: "Apple Calendar", outlook: "Outlook" },
+  )
+    .map(
+      ([provider, label]) =>
+        `<a href="${endpoint}/calendar/${source}/${provider}" target="_blank" rel="noopener noreferrer nofollow">${label}<span aria-hidden="true">↗</span></a>`,
+    )
+    .join("")}</div></details>`;
+}
 function ticket(r, restoring = false) {
   const names = [r.name, ...JSON.parse(r.guests)];
   $(".paper").classList.add("confirmed");
@@ -214,7 +224,7 @@ function ticket(r, restoring = false) {
      .join("")}
    <p>6 de febrero de 2027</p>
    ${places}
-   <a href="majo.ics" class="button" download="XV-de-Majo.ics">${badge("calendario")}Guardar en calendario</a>
+   ${calendarMenu("ticket")}
    <p class="signoff">¡Gracias por acompañarme!</p>
    </div></div><button id="exit">Cerrar sesión</button>`;
   if (!restoring) {
@@ -232,7 +242,7 @@ async function logout() {
   }
 }
 async function dashboard() {
-  const { mount } = await import("./panel.js?v=cupos");
+  const { mount } = await import("./panel.js?v=cal1");
   await mount({ call, logout, root, esc });
 }
 async function init() {
@@ -266,6 +276,7 @@ function start() {
   } catch {}
   const track = (kind) => call("event", { kind, id }).catch(() => {});
   track("cover");
+  $("#clock").insertAdjacentHTML("afterend", calendarMenu("landing"));
   const reduced = matchMedia("(prefers-reduced-motion:reduce)").matches;
   const observer = new IntersectionObserver(
     (entries) =>

@@ -842,3 +842,69 @@ input[name="code"] {
   color: var(--gold);
   margin-top: 22px;
 }
+.calendar-menu {
+  width: min(100%, 310px);
+  margin: 0 auto 18px;
+  color: var(--sea);
+  text-align: center;
+}
+.calendar-menu summary.button {
+  list-style: none;
+  cursor: pointer;
+  letter-spacing: 0.04em;
+  font-size: 11px;
+  padding: 13px 15px;
+  gap: 8px;
+}
+.calendar-menu summary::-webkit-details-marker {
+  display: none;
+}
+.calendar-menu summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.calendar-menu[open] summary::after {
+  transform: translateY(2px) rotate(225deg);
+}
+.calendar-menu > div {
+  background: #fffaf0;
+  border: 1px solid #ddc59a;
+  border-radius: 16px;
+  margin: 10px auto;
+  overflow: hidden;
+}
+.calendar-menu a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--sea);
+  padding: 12px 18px;
+  min-height: 46px;
+  text-decoration: none;
+  font-size: 14px;
+}
+.calendar-menu a + a {
+  border-top: 1px solid #eddfc6;
+}
+.calendar-menu a:hover,
+.calendar-menu a:focus-visible {
+  background: #f9e9cb;
+}
+.deep .calendar-menu summary.button {
+  background: transparent;
+  border: 1px solid #ffdda69a;
+  color: #ffebc8;
+  box-shadow: none;
+}
+.deep .calendar-menu img {
+  width: 20px;
+  height: 20px;
+  filter: brightness(0) invert(1);
+}
+#clock {
+  margin-bottom: 26px;
+}
