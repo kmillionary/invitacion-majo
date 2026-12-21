@@ -1,4 +1,4 @@
-import { editCompanions } from "./companions.js?v=2";
+import { editCompanions } from "./companions.js?v=3";
 const $ = (s) => document.querySelector(s);
 const paths = {
   search: "M17 17l5 5 M19 10.5a8.5 8.5 0 1 1-17 0 8.5 8.5 0 1 1 17 0",

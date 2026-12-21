@@ -1,4 +1,4 @@
-import { companionFields, editCompanions } from "./companions.js?v=2";
+import { companionFields, editCompanions } from "./companions.js?v=3";
 const $ = (s) => document.querySelector(s),
   admin = document.body.classList.contains("admin"),
   root = $("#rsvp");
@@ -340,7 +340,7 @@ async function logout() {
   }
 }
 async function dashboard() {
-  const { mount } = await import("./panel.js?v=grupo2");
+  const { mount } = await import("./panel.js?v=grupo3");
   await mount({ call, logout, root, esc });
 }
 async function init() {

@@ -7,15 +7,14 @@ export function companionFields(
   const limit = Math.min(3, (seats ?? 4) - 1);
   const values = initial?.slice() ?? [];
   container.innerHTML =
-    '<label>¿Cuántos acompañantes llevarás?<select id="count" required><option value="" disabled>Elige una cantidad</option><option value="0">Ninguno</option></select></label><div id="others"></div>';
+    '<label>¿Cuántos acompañantes llevarás?<select id="count" required><option value="0">Solo yo</option></select></label><div id="others"></div>';
   const count = container.querySelector("select"),
     others = container.querySelector("#others");
-  if (limit) count.options[0].textContent = `Elige de 0 a ${limit}`;
   for (let i = 1; i <= limit; i++)
     count.add(
       new Option(i + (i === 1 ? " acompañante" : " acompañantes"), String(i)),
     );
-  count.value = initial ? String(initial.length) : limit ? "" : "0";
+  count.value = String(values.length);
   function read() {
     return count.value === ""
       ? undefined
