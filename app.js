@@ -5,21 +5,56 @@ const local = location.hostname === "localhost";
 const endpoint = local
   ? "http://localhost:8787"
   : "https://majo-xv-2027.kerp.workers.dev";
-let token, email;
+let token, email, expiryTimer;
+const sessionKey = admin ? "mj-admin" : "mj-guest";
+function remember(value) {
+  token = value;
+  try {
+    if (value) localStorage.setItem(sessionKey, value);
+    else localStorage.removeItem(sessionKey);
+  } catch {}
+}
+window.addEventListener("storage", (event) => {
+  if (
+    token &&
+    (event.key === sessionKey || event.key === null) &&
+    event.newValue !== token
+  )
+    location.reload();
+});
 async function call(path, data = {}) {
   const response = await fetch(endpoint + "/" + path, {
     method: "POST",
     keepalive: path === "event",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ admin, token, ...data }),
+    body: JSON.stringify({
+      admin,
+      token: ["admin", "access", "confirm", "logout", "session"].includes(path)
+        ? token
+        : undefined,
+      ...data,
+    }),
   });
   const json = await response.json();
   if (
-    admin &&
-    (response.status === 401 || response.status === 403) &&
-    ["admin", "access"].includes(path)
-  )
-    location.reload();
+    [401, 403].includes(response.status) &&
+    ["admin", "access", "session", "confirm"].includes(path)
+  ) {
+    remember(null);
+    if (document.body.classList.contains("ready")) location.reload();
+    else login();
+    throw new Error(json.error);
+  }
+  if (admin && path === "admin" && json.remainingMs) {
+    clearTimeout(expiryTimer);
+    expiryTimer = setTimeout(
+      () => {
+        remember(null);
+        location.reload();
+      },
+      Math.max(0, json.remainingMs),
+    );
+  }
   if (!response.ok) throw new Error(json.error);
   return json;
 }
@@ -31,7 +66,7 @@ const esc = (v) =>
 function badge(icon) {
   return `<img class="pass-icon" width="26" height="26" alt="" src="correo/${icon}.png">`;
 }
-function form(content, submit, fn) {
+function form(content, submit, fn, restoring = false) {
   const code = content.includes('name="code"');
   const detailsStep = content.includes('name="phone"');
   const step = detailsStep ? 3 : code ? 2 : 1;
@@ -50,8 +85,10 @@ function form(content, submit, fn) {
   if (!admin && step > 1) {
     $(".paper h2").textContent = code ? "Revisa tu correo" : "¿Quiénes vienen?";
     $(".paper > p").hidden = true;
-    el.querySelector("input").focus({ preventScroll: true });
-    $(".paper").scrollIntoView({ block: "start" });
+    if (!restoring) {
+      el.querySelector("input").focus({ preventScroll: true });
+      $(".paper").scrollIntoView({ block: "start" });
+    }
   }
   el.onsubmit = async (ev) => {
     ev.preventDefault();
@@ -91,7 +128,7 @@ function login() {
         "Verificar código",
         async (data) => {
           const r = await call("verify", { email, code: data.code });
-          token = r.token;
+          remember(r.token);
           if (admin) return dashboard();
           if (r.invite) return ticket(r.invite);
           details();
@@ -110,7 +147,7 @@ const nameField = (label, key) =>
   '" autocomplete="' +
   (key === "name" ? "name" : "off") +
   '" maxlength="90" minlength="2" required></label>';
-function details() {
+function details(restoring = false) {
   form(
     nameField("Tu nombre completo", "name") +
       '<label>WhatsApp<input type="tel" name="phone" autocomplete="tel" required maxlength="24" placeholder="+502 0000 0000"></label><label>¿Quién viene contigo?<select id="count"><option value="0">Solo yo</option><option value="1">1 acompañante</option><option value="2">2 acompañantes</option></select></label><div id="others"></div><p>Revisa los nombres antes de confirmar. Se guardará una sola invitación por correo.</p>',
@@ -125,7 +162,13 @@ function details() {
           })
         ).invite,
       ),
+    restoring,
   );
+  root.insertAdjacentHTML(
+    "beforeend",
+    '<button id="exit">Cerrar sesión</button>',
+  );
+  $("#exit").onclick = logout;
   $("#count").onchange = () => {
     const first = $("[name=one]")?.value || "",
       n = Number($("#count").value);
@@ -135,7 +178,7 @@ function details() {
     if (n) $("[name=one]").value = first;
   };
 }
-function ticket(r) {
+function ticket(r, restoring = false) {
   const names = [r.name, ...JSON.parse(r.guests)];
   $(".paper").classList.add("confirmed");
   $(".paper h2").textContent = "¡Qué alegría verte pronto!";
@@ -160,14 +203,17 @@ function ticket(r) {
    <a href="majo.ics" class="button" download="XV-de-Majo.ics">${badge("calendario")}Guardar en calendario</a>
    <p class="signoff">¡Gracias por acompañarme!</p>
    </div></div><button id="exit">Cerrar sesión</button>`;
-  $(".ticket").focus({ preventScroll: true });
-  $(".ticket").scrollIntoView({ block: "center" });
+  if (!restoring) {
+    $(".ticket").focus({ preventScroll: true });
+    $(".ticket").scrollIntoView({ block: "center" });
+  }
   $("#exit").onclick = logout;
 }
 async function logout() {
   try {
     await call("logout");
   } finally {
+    remember(null);
     location.reload();
   }
 }
@@ -177,12 +223,21 @@ async function dashboard() {
 }
 async function init() {
   try {
+    try {
+      token = localStorage.getItem(sessionKey) || undefined;
+    } catch {}
+    if (token) {
+      if (admin) return await dashboard();
+      const { invite } = await call("session");
+      return invite ? ticket(invite, true) : details(true);
+    }
     const { enabled } = await call("status");
     if (enabled) return login();
     root.textContent = admin
       ? "Acceso pendiente de configuración."
       : "Las confirmaciones se habilitarán pronto.";
   } catch {
+    if (root.querySelector("form")) return;
     root.textContent =
       "No pudimos cargar el formulario. Actualiza la página para volver a intentar.";
   }
