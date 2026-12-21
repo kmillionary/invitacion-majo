@@ -249,7 +249,7 @@ button {
   z-index: 5;
   box-shadow: 0 3px 14px #37200c29;
 }
-.sound[aria-pressed="true"] {
+.sound[aria-expanded="true"] {
   background: var(--sea);
   color: white;
   animation: pulse 2s infinite;
@@ -655,5 +655,57 @@ h1 span {
   }
   .curtain div:last-child {
     clip-path: inset(49.9% 0 0 0);
+  }
+}
+
+#music {
+  position: fixed;
+  z-index: 6;
+  right: 14px;
+  top: calc(78px + env(safe-area-inset-top));
+  width: min(380px, 100vw - 28px);
+  max-height: calc(100dvh - 88px - env(safe-area-inset-top));
+  overflow: auto;
+  border-radius: 18px;
+  color: var(--sea);
+  background: var(--paper);
+  box-shadow: 0 6px 35px #30180142;
+  font-size: 13px;
+}
+#music div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 16px;
+}
+#music span {
+  font:
+    23px SerifM,
+    serif;
+}
+#music button {
+  font:
+    26px/1 Sans,
+    sans-serif;
+  width: 44px;
+  height: 44px;
+}
+#music iframe {
+  display: block;
+  border: 0;
+  width: 100%;
+  aspect-ratio: 16/9;
+  min-height: 200px;
+}
+#music a {
+  display: block;
+  padding: 9px;
+  text-underline-offset: 3px;
+}
+@media (max-height: 390px) and (orientation: landscape) {
+  #music {
+    right: 84px;
+    top: 8px;
+    max-height: calc(100dvh - 16px);
   }
 }

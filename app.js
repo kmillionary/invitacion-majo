@@ -348,40 +348,36 @@ function start() {
   }
   tick();
   setInterval(tick, 1000);
-  let audio,
-    timer,
-    note = 0;
   const sound = $(".sound");
-  function play() {
-    const t = audio.currentTime;
-    const o = audio.createOscillator(),
-      g = audio.createGain();
-    o.frequency.value = [
-      293.66, 440, 587.33, 739.99, 659.25, 440, 277.18, 440, 554.37, 659.25,
-      554.37, 440, 246.94, 369.99, 493.88, 587.33, 493.88, 369.99, 196, 293.66,
-      392, 493.88, 440, 329.63,
-    ][note++ % 24];
-    g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(0.053, t + 0.035);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 2.6);
-    o.connect(g).connect(audio.destination);
-    o.start();
-    o.stop(t + 2.7);
-  }
-  sound.onclick = () => {
-    if (!audio) {
-      audio = new AudioContext();
-      play();
-      timer = setInterval(play, 490);
-    } else {
-      clearInterval(timer);
-      audio.close();
-      audio = null;
-    }
-    sound.setAttribute("aria-pressed", !!audio);
+  const music = $("#music");
+  function toggleMusic() {
+    const opening = music.hidden;
+    music.hidden = !opening;
+    sound.setAttribute("aria-expanded", String(opening));
     sound.setAttribute(
       "aria-label",
-      audio ? "Pausar música" : "Activar música",
+      opening ? "Cerrar y detener la música" : "Escuchar Know Who You Are",
     );
-  };
+    if (!opening) {
+      music.querySelector("iframe")?.remove();
+      sound.focus({ preventScroll: true });
+      return;
+    }
+    const player = document.createElement("iframe");
+    player.title = "Know Who You Are · Moana";
+    const track = new URL(music.querySelector("a").href).searchParams.get("v");
+    player.src =
+      "https://www.youtube-nocookie.com/embed/" +
+      track +
+      "?autoplay=1&playsinline=1&loop=1&playlist=" +
+      track +
+      "&rel=0";
+    player.allow = "autoplay; encrypted-media; picture-in-picture";
+    player.referrerPolicy = "strict-origin-when-cross-origin";
+    music.querySelector("a").before(player);
+  }
+  sound.onclick = $("#music button").onclick = toggleMusic;
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !music.hidden) toggleMusic();
+  });
 }
