@@ -190,7 +190,7 @@ function ticket(r, restoring = false) {
     )
     .join("");
   root.innerHTML = `<div class="ticket" tabindex="-1">
-   <img class="pass-art" src="correo/majo.jpg" width="560" height="154" alt="María José · Mis XV años">
+   <img class="pass-art" src="correo/majo.jpg?v=mj2" width="560" height="154" alt="MaríaJosé · Mis XV años">
    <div class="pass-body">
    <div class="step">${badge("check")} Asistencia confirmada</div>
    <h3>${esc(names[0])}</h3>
@@ -218,7 +218,7 @@ async function logout() {
   }
 }
 async function dashboard() {
-  const { mount } = await import("./panel.js?v=2");
+  const { mount } = await import("./panel.js?v=mj2");
   await mount({ call, logout, root, esc });
 }
 async function init() {

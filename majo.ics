@@ -1,12 +1,12 @@
 BEGIN:VCALENDAR
 VERSION:2.0
-PRODID:-//xvdemajo.com//XV de Maria Jose//ES
+PRODID:-//xvdemajo.com//XV de MariaJose//ES
 CALSCALE:GREGORIAN
 BEGIN:VEVENT
 UID:misa-20270206@xvdemajo.com
 DTSTAMP:20261221T010000Z
 DTSTART:20270206T214500Z
-SUMMARY:XV de María José · Santa misa
+SUMMARY:XV de MaríaJosé · Santa misa
 LOCATION:Parroquia San Antonio María Claret\, 13 avenida A 1-95\,
   Ciudad San Cristóbal\, Mixco
 URL:https://xvdemajo.com/
@@ -16,7 +16,7 @@ UID:fiesta-20270206@xvdemajo.com
 DTSTAMP:20261221T010000Z
 DTSTART:20270207T004500Z
 DTEND:20270207T060000Z
-SUMMARY:XV de María José · Recepción
+SUMMARY:XV de MaríaJosé · Recepción
 LOCATION:Finca Santa Bárbara\, 8.ª avenida 9-41\,
   Ciudad San Cristóbal\, Mixco
 DESCRIPTION:Vestimenta de gala. Evita el color aqua.
