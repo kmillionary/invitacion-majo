@@ -392,8 +392,7 @@ function start() {
     observer.observe(el);
   });
   const frame = $(".frame"),
-    gal = $(".gallery"),
-    pics = [...gal.children];
+    pics = [...document.querySelectorAll(".memory-photo")];
   if (!reduced)
     for (let i = 0; i < 34; i++) {
       const flake = document.createElement("i");
@@ -447,12 +446,6 @@ function start() {
     },
     { once: true },
   );
-  let pos = 0;
-  function select(n) {
-    pos = n;
-    pics.forEach((p, i) => p.classList.toggle("active", i === n));
-    $("output").value = String(n + 1).padStart(2, "0") + " / 10";
-  }
   const photos = new IntersectionObserver(
     (entries) => {
       for (const item of entries)
@@ -464,19 +457,7 @@ function start() {
     },
     { rootMargin: "330px" },
   );
-  pics.forEach((p) => photos.observe(p.firstElementChild));
-  const step = () => pics[1].offsetLeft - pics[0].offsetLeft;
-  gal.onscroll = () =>
-    select(Math.max(0, Math.min(9, Math.round(gal.scrollLeft / step()))));
-  document.querySelectorAll(".controls button").forEach(
-    (btn, i) =>
-      (btn.onclick = () =>
-        gal.scrollTo({
-          left: ((pos + (i ? 1 : 9)) % 10) * step(),
-          behavior: reduced ? "instant" : "smooth",
-        })),
-  );
-  select(0);
+  pics.forEach((pic) => photos.observe(pic));
   function tick() {
     const sec = Math.max(
       0,

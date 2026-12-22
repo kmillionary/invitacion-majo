@@ -142,8 +142,7 @@ header {
 }
 .ornament,
 .star,
-.date,
-.controls {
+.date {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -272,8 +271,7 @@ button {
   background: #25675d;
   color: white;
 }
-.sound,
-.controls button {
+.sound {
   background: #fff9eb;
   color: var(--sea);
   border: 1px solid #c49e60;
@@ -358,43 +356,91 @@ p {
 }
 .memories {
   padding-inline: 0;
-  background: linear-gradient(#f8e3cd, #fff6e5);
-  overflow: hidden;
+  background: radial-gradient(ellipse at center, #f6e0ca, #fff6e5 76%);
+  overflow: clip;
 }
 .gallery {
+  --card-width: min(78vw, 355px, calc((100svh - 120px) * .74));
+  --card-height: calc(var(--card-width) * 1.43);
   display: flex;
-  gap: 5vw;
-  overflow: auto;
-  padding: 45px calc((100% - var(--pic)) / 2);
-  --pic: min(64vw, 375px);
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(30px, 7svh, 68px);
+  margin: 20px auto 0;
+  padding: 32px 0 42px;
 }
-figure {
-  flex: none;
-  width: var(--pic);
-  scroll-snap-align: center;
-  padding: 12px 12px 38px;
-  background: #fffef8;
-  box-shadow: 0 12px 32px #61452c24;
-  transform: rotate(-6deg) scale(0.89);
-  transition: transform 0.7s;
+.memory {
+  --tilt: -4deg;
+  --stack-x: -9px;
+  --stack-y: 0px;
+  --tape: #edaa92c9;
+  --photo-width: min(calc(var(--card-width) - 28px), calc((var(--card-height) - 80px) * var(--shape)));
+  --photo-height: calc(var(--photo-width) / var(--shape));
+  --frame-height: calc(var(--photo-height) + 80px);
+  position: sticky;
+  top: max(18px, calc((100svh - var(--frame-height)) / 2 + var(--stack-y)));
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  align-items: center;
+  gap: 7px;
+  width: var(--card-width);
+  height: var(--frame-height);
+  padding: 13px 13px 10px;
+  background: #fffefa;
+  border: 1px solid #e2d7c9;
+  box-shadow: 0 3px 5px #674a3020, 0 18px 36px #6547312b;
+  transform: translateX(var(--stack-x)) rotate(var(--tilt));
+  transform-origin: 50% 45%;
 }
-figure:nth-child(even) {
-  transform: rotate(6deg) scale(0.89);
+.memory:nth-child(3n + 2) {
+  --tilt: 4deg;
+  --stack-x: 9px;
+  --stack-y: 7px;
+  --tape: #85c4b7c9;
 }
-figure.active {
-  transform: rotate(-1deg);
+.memory:nth-child(3n) {
+  --tilt: -1.5deg;
+  --stack-x: 1px;
+  --stack-y: 13px;
+  --tape: #f2cf85c9;
 }
-figure img {
+.memory::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: -14px;
+  left: 50%;
+  width: 39%;
+  height: 31px;
+  background:
+    repeating-linear-gradient(45deg, #fff4 0 2px, transparent 2px 9px),
+    var(--tape);
+  box-shadow: 0 2px 2px #6d472418;
+  clip-path: polygon(1% 0, 98% 2%, 96% 12%, 100% 23%, 97% 36%, 100% 49%, 97% 62%, 99% 75%, 96% 87%, 100% 100%, 1% 97%, 3% 85%, 0 73%, 3% 60%, 0 48%, 3% 34%, 0 21%, 3% 10%);
+  transform: translateX(-50%) rotate(3deg);
+}
+.memory:nth-child(even)::before {
+  transform: translateX(-50%) rotate(-5deg);
+}
+.memory-photo {
   display: block;
-  object-fit: cover;
-  width: 100%;
+  width: var(--photo-width);
   height: auto;
-  aspect-ratio: 3/4;
+  object-fit: contain;
+  background: #f3eee6;
 }
-.controls {
-  gap: 22px;
+.memory figcaption {
+  color: #286259;
+  font: clamp(19px, 5.6vw, 27px)/1.15 "Bradley Hand", "Segoe Print", Flor, cursive;
+  padding: 7px 4px 5px;
+  letter-spacing: -.02em;
+}
+@media (prefers-reduced-motion: reduce) {
+  .memory {
+    position: relative;
+    top: auto;
+  }
 }
 .pair {
   display: grid;
