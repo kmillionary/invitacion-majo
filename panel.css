@@ -674,3 +674,55 @@ summary {
   gap: 8px;
   padding: 5px 0;
 }
+
+.settings-form fieldset {
+  margin: 16px 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+}
+.settings-form legend {
+  font-weight: 600;
+}
+.settings-form p {
+  color: var(--muted);
+  font-size: 13px;
+}
+.settings-form label {
+  margin: 9px 0;
+}
+.settings-form .settings-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  font-size: 13px;
+}
+.settings-form .settings-check input {
+  width: 20px;
+  height: 20px;
+  min-height: auto;
+  flex: none;
+  accent-color: var(--teal);
+}
+.settings-form .button {
+  width: 100%;
+}
+.pill.disabled,
+.pill.noEmail {
+  color: var(--muted);
+  background: #eef0eb;
+}
+
+@media (max-width: 480px) {
+  nav button {
+    width: 38px;
+  }
+  nav .brand {
+    font-size: 21px;
+    gap: 5px;
+  }
+  nav .brand img {
+    width: 28px;
+  }
+}

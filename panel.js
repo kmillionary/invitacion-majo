@@ -14,6 +14,7 @@ const paths = {
   prev: "M15 6l-6 6 6 6",
   key: "M12 11a5 5 0 1 0-2-2l-8 8v5h5v-4h4v-4z",
   mail: "M2 5h20v14H2zM2 5l10 8L22 5",
+  settings: "M4 7h16M4 17h16M9 7v-3m0 3v3M15 17v-3m0 3v3",
   eye: "M1 12Q12-4 23 12 12 28 1 12 M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
   click: "M7 7l14 5-6 2-2 7zM4 1l1 3M1 8h2M10 4l2-2M5 12l-2 2",
   percent:
@@ -38,21 +39,27 @@ const states = {
   failed: "Fallido",
   sending: "En proceso",
   pending: "Pendiente",
+  disabled: "Desactivado",
+  noEmail: "Sin correo",
 };
 const types = {
   confirmed: "Confirmación",
   week: "Semana previa",
   eve: "Víspera",
 };
-function prepare(r) {
+function prepare(r, settings) {
   const guests = JSON.parse(r.guests),
     mails = (r.mail || "")
       .split(",")
       .filter(Boolean)
       .map((pair) => pair.split(":"));
-  const status =
-    ["failed", "sending", "sent"].find((s) => mails.some(([, v]) => v === s)) ||
-    "pending";
+  const status = !r.email
+    ? "noEmail"
+    : settings && !["confirmed", "week", "eve"].some((key) => settings[key])
+      ? "disabled"
+      : ["failed", "sending", "sent"].find((s) =>
+          mails.some(([, v]) => v === s),
+        ) || "pending";
   return {
     ...r,
     guests,
@@ -60,9 +67,13 @@ function prepare(r) {
     status,
     size: guests.length + 1,
     search: fold(
-      [r.name, r.email, r.phone, r.phone.replace(/\D/g, ""), ...guests].join(
-        " ",
-      ),
+      [
+        r.name,
+        r.email || "",
+        r.phone || "",
+        (r.phone || "").replace(/\D/g, ""),
+        ...guests,
+      ].join(" "),
     ),
   };
 }
@@ -178,13 +189,16 @@ export async function mount({ call, logout, root, esc }) {
     page = 1;
   async function load() {
     const result = await call("admin");
-    data = { ...result, list: result.list.map(prepare) };
+    data = {
+      ...result,
+      list: result.list.map((row) => prepare(row, result.settings)),
+    };
   }
   await load();
   document.body.classList.add("ready");
   root.innerHTML = `
  <nav><div class="brand"><img src="apple-touch-icon.png" alt="">Maríajosé</div>
- ${data.managers ? btn("access", "key", "Administrar accesos") : ""}${btn("refresh", "refresh", "Actualizar")}${btn("exit", "exit", "Cerrar sesión")}</nav>
+ ${data.managers ? btn("access", "key", "Administrar accesos") : ""}${data.settings ? btn("settings", "settings", "Configurar confirmaciones") : ""}${btn("refresh", "refresh", "Actualizar")}${btn("exit", "exit", "Cerrar sesión")}</nav>
  <div class="layout"><div id="rail"></div><div class="content">
  <small>Mis XV años · 06 feb 2027</small>
  <div class="heading"><h1>Invitados</h1><button id="metrics">${icon("chart")}Métricas</button></div>
@@ -207,7 +221,31 @@ export async function mount({ call, logout, root, esc }) {
  <dialog id="drawer" aria-label="Métricas"></dialog>
  <aside><div class="heading"><h2>Métricas</h2>${btn("closeStats", "close", "Cerrar métricas")}</div>
  <label>Tendencia acumulada<select id="days"><option value="7">Últimos 7 días</option><option value="30" selected>Últimos 30 días</option><option value="90">Últimos 90 días</option></select></label><div id="lines"></div></aside>
- <dialog id="accesses" aria-label="Administrar accesos" aria-describedby="access-help"><div class="heading"><h2>Accesos</h2>${btn("closeAccess", "close", "Cerrar accesos")}</div><p id="access-help">Ingresa el correo del nuevo administrador para darle acceso al panel.</p><form><label>Correo del administrador<input type="email" placeholder="nombre@correo.com" required></label><button class="button">Autorizar</button><div role="alert"></div></form><div id="managers"></div></dialog>`;
+ <dialog id="accesses" aria-label="Administrar accesos" aria-describedby="access-help"><div class="heading"><h2>Accesos</h2>${btn("closeAccess", "close", "Cerrar accesos")}</div><p id="access-help">Ingresa el correo del nuevo administrador para darle acceso al panel.</p><form><label>Correo del administrador<input type="email" placeholder="nombre@correo.com" required></label><button class="button">Autorizar</button><div role="alert"></div></form><div id="managers"></div></dialog>
+ <dialog id="rsvp-settings" aria-label="Configuración de confirmaciones"><div class="heading"><h2>Confirmaciones</h2>${btn("closeSettings", "close", "Cerrar configuración")}</div>
+ <form class="settings-form"><p>El nombre y los acompañantes se solicitan siempre. Configura los datos de contacto de los invitados.</p>
+ <fieldset><legend>Campos del formulario</legend>
+ ${[
+   ["email", "Correo electrónico"],
+   ["phone", "WhatsApp"],
+ ]
+   .map(
+     ([key, label]) =>
+       `<label>${label}<select name="${key}"><option value="hidden">Oculto</option><option value="optional">Opcional</option><option value="required">Obligatorio</option></select></label>`,
+   )
+   .join("")}</fieldset>
+ <fieldset><legend>Correos a invitados</legend><p>Solo se envían a personas con correo registrado, incluidos los pendientes anteriores.</p>
+ ${[
+   ["confirmed", "Correo de confirmación y pase"],
+   ["week", "Recordatorio una semana antes"],
+   ["eve", "Recordatorio el día anterior"],
+ ]
+   .map(
+     ([key, label]) =>
+       `<label class="settings-check"><input name="${key}" type="checkbox">${label}</label>`,
+   )
+   .join("")}</fieldset>
+ <p>El acceso al panel por código de correo sigue habilitado para los administradores.</p><button class="button">Guardar configuración</button><div role="alert" aria-live="polite"></div></form></dialog>`;
   const wide = matchMedia("(min-width: 1040px)");
   function place() {
     $("#drawer").close();
@@ -276,9 +314,9 @@ export async function mount({ call, logout, root, esc }) {
             .join("")
             .toUpperCase();
           const when = date.format(r.created);
-          return `<tr class="record"><td><div class="who"><span class="avatar">${esc(initials)}</span><div><b>${esc(r.name)}</b><div>${esc(r.email)}</div></div></div></td><td>${esc(r.phone)}</td><td><span class="group">${icon("people")}${r.size}/${r.seats ?? 4}</span></td><td><span class="pill ${r.status}">${states[r.status]}</span></td><td>${when}</td>
+          return `<tr class="record"><td><div class="who"><span class="avatar">${esc(initials)}</span><div><b>${esc(r.name)}</b><div>${esc(r.email || "")}</div></div></div></td><td>${esc(r.phone || "—")}</td><td><span class="group">${icon("people")}${r.size}/${r.seats ?? 4}</span></td><td><span class="pill ${r.status}">${states[r.status]}</span></td><td>${when}</td>
  <td><button aria-controls="detail${i}" aria-label="Detalles de ${esc(r.name).replaceAll('"', "&quot;")}" aria-expanded="false">${icon("next")}</button></td></tr>
- <tr id="detail${i}" hidden><td colspan="6"><div class="detail"><div><b>Titular</b>${esc(r.name)}<br>${esc(r.email)}<br>${esc(r.phone)}</div><div><b>Acompañantes</b>${r.guests.map(esc).join("<br>") || "Sin acompañantes"}<br><button type="button" class="edit-companions">Editar acompañantes</button></div><div><b>Correos</b>${r.mails.map(([kind, v]) => types[kind] + " · " + states[v]).join("<br>") || "Pendiente"}</div><div><b>Confirmación</b>${when}</div><form class="capacity"><label>Cupo total, incluido el titular<input type="number" aria-label="Cupo total" required min="${r.size}" max="4" step="1" inputmode="numeric" value="${r.seats ?? 4}"></label><button class="button">Guardar cupo</button><span role="status"></span></form></div></td></tr>`;
+ <tr id="detail${i}" hidden><td colspan="6"><div class="detail"><div><b>Titular</b>${esc(r.name)}${r.email ? `<br>${esc(r.email)}` : ""}${r.phone ? `<br>${esc(r.phone)}` : ""}</div><div><b>Acompañantes</b>${r.guests.map(esc).join("<br>") || "Sin acompañantes"}<br><button type="button" class="edit-companions">Editar acompañantes</button></div><div><b>Correos</b>${r.mails.map(([kind, v]) => types[kind] + " · " + states[v]).join("<br>") || states[r.status]}</div><div><b>Confirmación</b>${when}</div><form class="capacity"><label>Cupo total, incluido el titular<input type="number" aria-label="Cupo total" required min="${r.size}" max="4" step="1" inputmode="numeric" value="${r.seats ?? 4}"></label><button class="button">Guardar cupo</button><span role="status"></span></form></div></td></tr>`;
         })
         .join("") ||
       `<tr><td class="empty" colspan="6">${data.list.length ? "Sin coincidencias. Prueba con otro nombre o cambia los filtros." : "Aún no hay invitaciones confirmadas."}</td></tr>`;
@@ -292,13 +330,16 @@ export async function mount({ call, logout, root, esc }) {
             seats: r.seats,
             save: async (guests) => {
               const updated = await call("companions", {
-                target: r.email,
+                target: r.id ?? r.email,
                 guests,
                 previous: r.guests,
               });
               Object.assign(
                 r,
-                prepare({ ...r, guests: JSON.stringify(updated.guests) }),
+                prepare(
+                  { ...r, guests: JSON.stringify(updated.guests) },
+                  data.settings,
+                ),
               );
               render();
               $("#feedback").textContent =
@@ -316,7 +357,7 @@ export async function mount({ call, logout, root, esc }) {
         msg.textContent = "Guardando…";
         try {
           const { seats } = await call("capacity", {
-            target: r.email,
+            target: r.id ?? r.email,
             seats: field.valueAsNumber,
           });
           r.seats = seats;
@@ -371,6 +412,43 @@ export async function mount({ call, logout, root, esc }) {
         .join("");
   }
   render();
+  if (data.settings) {
+    const dialog = $("#rsvp-settings");
+    const form = dialog.querySelector("form");
+    const message = form.querySelector("[role=alert]");
+    $("#settings").onclick = () => {
+      for (const key of ["email", "phone"])
+        form.elements[key].value = data.settings[key];
+      for (const key of ["confirmed", "week", "eve"])
+        form.elements[key].checked = data.settings[key];
+      message.textContent = "";
+      dialog.showModal();
+    };
+    $("#closeSettings").onclick = () => dialog.close();
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      const button = form.querySelector(".button");
+      button.disabled = true;
+      message.textContent = "Guardando…";
+      try {
+        const settings = Object.fromEntries(
+          ["email", "phone"].map((key) => [key, form.elements[key].value]),
+        );
+        for (const key of ["confirmed", "week", "eve"])
+          settings[key] = form.elements[key].checked;
+        const result = await call("settings", { settings });
+        data.settings = result.settings;
+        await load();
+        render();
+        dialog.close();
+        $("#feedback").textContent = "Configuración de confirmaciones guardada";
+      } catch (error) {
+        message.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    };
+  }
   $("#refresh").onclick = async () => {
     $("#refresh").disabled = true;
     try {

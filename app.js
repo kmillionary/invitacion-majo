@@ -47,6 +47,7 @@ async function call(path, data = {}) {
         "capacity",
         "companions",
         "access",
+        "settings",
         "confirm",
         "logout",
         "session",
@@ -59,7 +60,7 @@ async function call(path, data = {}) {
   const json = await response.json();
   if (
     [401, 403].includes(response.status) &&
-    ["admin", "capacity", "access", "session", "confirm"].includes(path)
+    ["admin", "capacity", "access", "settings", "session"].includes(path)
   ) {
     remember(null);
     if (admin) location.reload();
@@ -207,31 +208,85 @@ const nameField = (label, key) =>
   '" autocomplete="' +
   (key === "name" ? "name" : "off") +
   '" maxlength="90" minlength="2" required></label>';
-function details({ sitekey, companions }) {
+function details({ sitekey, companions, settings }) {
+  // The legacy fallback keeps older deployments compatible until the API is updated.
+  const config = settings ?? {
+    email: "required",
+    phone: "required",
+    confirmed: true,
+    week: true,
+    eve: true,
+  };
+  const fields = [
+    {
+      key: "email",
+      label: "Correo electrónico",
+      type: "email",
+      autocomplete: "email",
+      placeholder: "tu@correo.com",
+      maxlength: 254,
+    },
+    {
+      key: "phone",
+      label: "WhatsApp",
+      type: "tel",
+      autocomplete: "tel",
+      placeholder: "+502 0000 0000",
+      maxlength: 24,
+    },
+  ];
+  const contacts = fields.filter(({ key }) => config[key] !== "hidden");
+  const notifications = [
+    config.confirmed && "tu pase",
+    (config.week || config.eve) &&
+      (config.week && config.eve ? "dos recordatorios" : "un recordatorio"),
+  ].filter(Boolean);
+  const mailNote =
+    contacts.some(({ key }) => key === "email") && notifications.length
+      ? `<p>${config.email === "optional" ? "Si proporcionas tu correo, te enviaremos" : "Te enviaremos"} ${notifications.join(" y ")} por correo.</p>`
+      : "";
+  const saved = draft();
+  const attempt = saved?.attempt || crypto.randomUUID();
   form(
     nameField("Tu nombre completo", "name") +
-      emailField +
-      '<label>WhatsApp<input type="tel" name="phone" autocomplete="tel" required maxlength="24" placeholder="+502 0000 0000"></label>' +
+      contacts
+        .map(
+          ({ key, label, type, autocomplete, placeholder, maxlength }) =>
+            `<label>${label}${config[key] === "optional" ? " (opcional)" : ""}<input name="${key}" type="${type}" autocomplete="${autocomplete}" placeholder="${placeholder}" maxlength="${maxlength}" ${config[key] === "required" ? "required" : ""}></label>`,
+        )
+        .join("") +
       (companions ? '<div class="companion-fields"></div>' : "") +
-      '<p>Te enviaremos tu pase y dos recordatorios por correo.</p><div id="automatic-check"></div>',
+      mailNote +
+      '<div id="automatic-check"></div>',
     "Confirmar asistencia",
     async (data) => {
       const guests = readGuests?.();
-      const proof = await challenge(sitekey);
+      draft({ ...data, guests, attempt });
+      const current = await call("status");
+      if (!current.enabled)
+        throw new Error("Confirmación temporalmente no disponible.");
+      if (
+        current.settings &&
+        Object.keys(config).some((key) => current.settings[key] !== config[key])
+      ) {
+        details(current);
+        root.querySelector("[role=alert]").textContent =
+          "La configuración cambió. Revisa tus datos y vuelve a confirmar.";
+        return;
+      }
+      const proof = await challenge(current.sitekey ?? sitekey);
       const r = await call("confirm", {
-        name: data.name,
-        email: data.email,
-        phone: data.phone,
+        ...data,
         challenge: proof,
         guests,
+        attempt,
       });
       remember(r.token);
       ticket(r.invite);
     },
   );
   const el = root.querySelector("form");
-  const saved = draft();
-  for (const field of ["name", "email", "phone"])
+  for (const field of ["name", ...contacts.map(({ key }) => key)])
     el.elements.namedItem(field).value = saved?.[field] || "";
   const readGuests = companions
     ? companionFields(
@@ -242,8 +297,8 @@ function details({ sitekey, companions }) {
       )
     : null;
   el.oninput = () => {
-    const { name, email, phone } = Object.fromEntries(new FormData(el));
-    draft({ name, email, phone, guests: readGuests?.() });
+    const data = Object.fromEntries(new FormData(el));
+    draft({ ...data, guests: readGuests?.(), attempt });
   };
   if (sitekey)
     el.addEventListener("focusin", () => loadTurnstile().catch(() => {}), {
@@ -340,7 +395,7 @@ async function logout() {
   }
 }
 async function dashboard() {
-  const { mount } = await import("./panel.js?v=grupo3");
+  const { mount } = await import("./panel.js?v=rsvp1");
   await mount({ call, logout, root, esc });
 }
 async function init() {
@@ -367,6 +422,113 @@ async function init() {
 }
 if (admin) init();
 else start();
+function setupPhotoZoom(pics, reduced) {
+  const desktop = matchMedia(
+    "(min-width: 1000px) and (hover: hover) and (pointer: fine)",
+  );
+  let zoom = null;
+  function open(photo) {
+    if (!desktop.matches || zoom?.open) return;
+    zoom?.remove();
+    const original = photo.closest("figure");
+    const start = original.getBoundingClientRect();
+    const dialog = document.createElement("dialog");
+    dialog.className = "photo-zoom";
+    dialog.setAttribute("aria-label", photo.alt);
+    dialog.innerHTML = `<div class="photo-zoom-stage"><figure class="photo-zoom-card"><img alt=""><figcaption></figcaption></figure></div><button type="button" class="photo-zoom-close" aria-label="Cerrar fotografía ampliada" autofocus>×</button>`;
+    const stage = dialog.querySelector(".photo-zoom-stage");
+    const card = dialog.querySelector(".photo-zoom-card");
+    const image = card.querySelector("img");
+    const width = Number(photo.getAttribute("width"));
+    const height = Number(photo.getAttribute("height"));
+    image.src = photo.currentSrc || photo.dataset.src;
+    image.alt = photo.alt;
+    image.width = width;
+    image.height = height;
+    card.querySelector("figcaption").textContent =
+      original.querySelector("figcaption").textContent;
+    dialog.style.setProperty("--zoom-shape", width / height);
+    card.style.setProperty(
+      "--tape",
+      getComputedStyle(original).getPropertyValue("--tape"),
+    );
+    dialog.querySelector(".photo-zoom-close").onclick = () => dialog.close();
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+    dialog.addEventListener(
+      "close",
+      () => {
+        dialog.remove();
+        if (zoom !== dialog) return;
+        zoom = null;
+        if (desktop.matches) photo.focus({ preventScroll: true });
+      },
+      { once: true },
+    );
+    if (!reduced) {
+      dialog.addEventListener("pointermove", (event) => {
+        const x = (event.clientX / innerWidth) * 2 - 1;
+        const y = (event.clientY / innerHeight) * 2 - 1;
+        card.style.setProperty("--rotate-x", `${-y * 12}deg`);
+        card.style.setProperty("--rotate-y", `${x * 14}deg`);
+        card.style.setProperty("--shine-x", `${50 + x * 42}%`);
+        card.style.setProperty("--shine-y", `${50 + y * 42}%`);
+      });
+      dialog.addEventListener("pointerleave", () => {
+        card.style.setProperty("--rotate-x", "0deg");
+        card.style.setProperty("--rotate-y", "0deg");
+      });
+    }
+    document.body.append(dialog);
+    zoom = dialog;
+    dialog.showModal();
+    if (!reduced && stage.animate) {
+      const target = stage.getBoundingClientRect();
+      const scale = Math.min(
+        start.width / target.width,
+        start.height / target.height,
+      );
+      const x = start.left + start.width / 2 - target.left - target.width / 2;
+      const y = start.top + start.height / 2 - target.top - target.height / 2;
+      stage.animate(
+        [
+          {
+            transform: `translate(${x}px, ${y}px) scale(${scale})`,
+            opacity: 0.8,
+          },
+          { transform: "none", opacity: 1 },
+        ],
+        { duration: 380, easing: "cubic-bezier(.2,.75,.25,1)" },
+      );
+    }
+  }
+  function update() {
+    for (const photo of pics) {
+      if (desktop.matches) {
+        photo.setAttribute("role", "button");
+        photo.setAttribute("tabindex", "0");
+        photo.setAttribute("aria-label", `Ampliar fotografía: ${photo.alt}`);
+      } else {
+        photo.removeAttribute("role");
+        photo.removeAttribute("tabindex");
+        photo.removeAttribute("aria-label");
+      }
+    }
+    if (!desktop.matches && zoom?.open) zoom.close();
+  }
+  for (const photo of pics) {
+    photo.addEventListener("click", () => open(photo));
+    photo.addEventListener("keydown", (event) => {
+      if (desktop.matches && (event.key === "Enter" || event.key === " ")) {
+        event.preventDefault();
+        open(photo);
+      }
+    });
+  }
+  desktop.addEventListener("change", update);
+  update();
+}
 function start() {
   let id = crypto.randomUUID();
   try {
@@ -458,6 +620,7 @@ function start() {
     { rootMargin: "330px" },
   );
   pics.forEach((pic) => photos.observe(pic));
+  setupPhotoZoom(pics, reduced);
   function tick() {
     const sec = Math.max(
       0,
